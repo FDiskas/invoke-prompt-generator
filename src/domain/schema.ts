@@ -15,18 +15,40 @@ export const SHOT_TYPES = [
   "close-up",
   "extreme close-up",
 ] as const;
+/** Camera motion types MiniMax H3 knows. */
 export const CAMERA_MOVEMENTS = [
   "static",
-  "pan left",
-  "pan right",
-  "tilt up",
-  "tilt down",
+  "push in",
+  "pull out",
   "zoom in",
   "zoom out",
-  "dolly in",
-  "dolly out",
+  "pan left",
+  "pan right",
+  "truck left",
+  "truck right",
+  "tilt up",
+  "tilt down",
+  "pedestal up",
+  "pedestal down",
+  "arc",
   "tracking",
+  "shake slightly",
+  "shake strongly",
+  "POV",
+  "roll clockwise",
+  "roll counterclockwise",
 ] as const;
+/** Movements saved by earlier versions, and the H3 movement that replaces each. */
+export const LEGACY_CAMERA_MOVEMENTS: Readonly<
+  Record<string, (typeof CAMERA_MOVEMENTS)[number]>
+> = {
+  "dolly in": "push in",
+  "dolly out": "pull out",
+};
+export const CAMERA_AMPLITUDES = ["small", "normal", "large"] as const;
+export const CAMERA_SPEEDS = ["slow", "normal", "fast"] as const;
+/** Ambient is heard in the scene; music is background music only the audience hears. */
+export const SOUND_KINDS = ["ambient", "music"] as const;
 export const CONTINUITY_MODES = ["frameChain", "reference"] as const;
 
 const id = z.string().min(1);
@@ -69,15 +91,29 @@ export const dialogueLineSchema = timedItemSchema.extend({
   text: z.string(),
   language: z.string(),
   tone: z.string(),
+  /** The speaker is heard but its lips do not move. */
+  voiceover: z.boolean().optional(),
 });
 
 export const soundSchema = timedItemSchema.extend({
   description: z.string(),
+  /** Undefined means ambient. */
+  kind: z.enum(SOUND_KINDS).optional(),
 });
 
 export const cameraMoveSchema = timedItemSchema.extend({
   shotType: z.enum(SHOT_TYPES),
-  movement: z.enum(CAMERA_MOVEMENTS),
+  movement: z.preprocess(
+    (value) =>
+      typeof value === "string"
+        ? (LEGACY_CAMERA_MOVEMENTS[value] ?? value)
+        : value,
+    z.enum(CAMERA_MOVEMENTS),
+  ),
+  /** Undefined means normal. */
+  amplitude: z.enum(CAMERA_AMPLITUDES).optional(),
+  /** Undefined means normal. */
+  speed: z.enum(CAMERA_SPEEDS).optional(),
 });
 
 export const sceneSchema = z.object({
@@ -85,6 +121,8 @@ export const sceneSchema = z.object({
   title: z.string(),
   description: z.string(),
   durationSec: z.number().positive(),
+  /** Overrides the Film Style; undefined keeps the Film Style, "" means no Style. */
+  style: z.string().optional(),
   startImageId: z.string().optional(),
   characterIds: z.array(z.string()),
   dialogueLines: z.array(dialogueLineSchema),
@@ -106,6 +144,8 @@ export const filmSchema = z.object({
   quality: z.enum(QUALITY_LEVELS),
   aspectRatio: z.enum(ASPECT_RATIOS),
   continuityMode: z.enum(CONTINUITY_MODES),
+  /** Look of the whole Film, put at the start of every Segment Prompt. */
+  style: z.string().optional(),
   seed: z.number().int().nonnegative(),
   useTurboLora: z.boolean(),
   loras: z.array(loraSchema),
@@ -120,6 +160,9 @@ export type QualityLevel = (typeof QUALITY_LEVELS)[number];
 export type AspectRatio = (typeof ASPECT_RATIOS)[number];
 export type ShotType = (typeof SHOT_TYPES)[number];
 export type CameraMovement = (typeof CAMERA_MOVEMENTS)[number];
+export type CameraAmplitude = (typeof CAMERA_AMPLITUDES)[number];
+export type CameraSpeed = (typeof CAMERA_SPEEDS)[number];
+export type SoundKind = (typeof SOUND_KINDS)[number];
 export type ContinuityMode = (typeof CONTINUITY_MODES)[number];
 export type InvokeModelIdentifier = z.infer<typeof invokeModelIdentifierSchema>;
 export type Lora = z.infer<typeof loraSchema>;

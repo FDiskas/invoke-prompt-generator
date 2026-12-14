@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
 interface FieldProps {
@@ -153,4 +154,32 @@ export function ChoiceField<T extends string>({
 
 export function choicesOf<T extends string>(values: readonly T[]): Choice<T>[] {
   return values.map((value) => ({ value, label: value }));
+}
+
+interface SwitchFieldProps {
+  id: string;
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  hint?: string;
+}
+
+export function SwitchField({
+  id,
+  label,
+  checked,
+  onChange,
+  hint,
+}: SwitchFieldProps) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id} className="text-sm">
+          {label}
+        </Label>
+        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      </div>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
 }

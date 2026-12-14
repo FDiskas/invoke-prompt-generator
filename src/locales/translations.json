@@ -487,5 +487,56 @@
   },
   "zoomOut": {
     "en": "Zoom out"
+  },
+  "timelineUnknownSpeaker": {
+    "en": "Unknown speaker"
+  },
+  "timelineResizeHeight": {
+    "en": "Drag to resize the timeline · double-click to fit"
+  },
+  "style": {
+    "en": "Style"
+  },
+  "styleNone": {
+    "en": "No style"
+  },
+  "styleCustom": {
+    "en": "Custom…"
+  },
+  "styleCustomPlaceholder": {
+    "en": "Describe the look, e.g. neo-noir, high contrast, rain-soaked streets"
+  },
+  "styleSameAsFilm": {
+    "en": "Same as film"
+  },
+  "styleFilmHint": {
+    "en": "Opens every Segment Prompt, so all Scenes keep the same look."
+  },
+  "styleSceneHint": {
+    "en": "Replaces the film style in this Scene only. A different style can cause a visible jump at the cut."
+  },
+  "styleSameAsFilmNamed": {
+    "en": "Same as film ({style})"
+  },
+  "dialogueVoiceover": {
+    "en": "Off-screen voiceover"
+  },
+  "dialogueVoiceoverHint": {
+    "en": "The speaker is heard, but their lips do not move."
+  },
+  "soundKind": {
+    "en": "Kind"
+  },
+  "soundKindAmbient": {
+    "en": "Ambient (heard in the scene)"
+  },
+  "soundKindMusic": {
+    "en": "Background music (audience only)"
+  },
+  "cameraAmplitude": {
+    "en": "Amplitude"
+  },
+  "cameraSpeed": {
+    "en": "Speed"
   }
 }

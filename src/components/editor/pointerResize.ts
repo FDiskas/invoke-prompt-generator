@@ -1,21 +1,26 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 
-/**
- * Starts a horizontal resize on pointer down: calls `onResize` with the new value while the
- * pointer moves. `pixelsPerUnit` converts pointer movement into the value's unit.
- */
+export interface PointerResize {
+  /** Converts pointer movement into the value's unit. */
+  pixelsPerUnit: number;
+  onResize: (value: number) => void;
+  /** Direction that changes the value; horizontal by default. */
+  axis?: "x" | "y";
+}
+
+/** Starts a resize on pointer down: calls `onResize` with the new value while the pointer moves. */
 export function startPointerResize(
   event: ReactPointerEvent,
   initialValue: number,
-  resize: { pixelsPerUnit: number; onResize: (value: number) => void },
+  { pixelsPerUnit, onResize, axis = "x" }: PointerResize,
 ): void {
   event.stopPropagation();
   event.preventDefault();
-  const startX = event.clientX;
+  const position = (pointer: { clientX: number; clientY: number }) =>
+    axis === "x" ? pointer.clientX : pointer.clientY;
+  const start = position(event);
   const handleMove = (moveEvent: PointerEvent) => {
-    resize.onResize(
-      initialValue + (moveEvent.clientX - startX) / resize.pixelsPerUnit,
-    );
+    onResize(initialValue + (position(moveEvent) - start) / pixelsPerUnit);
   };
   const handleUp = () => {
     window.removeEventListener("pointermove", handleMove);

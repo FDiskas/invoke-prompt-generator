@@ -1,0 +1,200 @@
+import { describe, expect, test } from "bun:test";
+import { FIRST_FRAME_INSTRUCTION } from "./h3/basePrompt";
+import { cameraMove, character, line, segmentContext } from "./h3/testContext";
+import { buildTemplatePrompt } from "./promptTemplate";
+
+function sections(prompt: string): string[] {
+  return prompt.split("\n\n").map((section) => section.split(":")[0] ?? "");
+}
+
+describe("H3 base prompt", () => {
+  test("a text start gives the three T2VA fields", () => {
+    expect(sections(buildTemplatePrompt(segmentContext()))).toEqual([
+      "integrated_multimodal_description",
+      "overall_soundscape",
+      "non_diegetic_music",
+    ]);
+  });
+
+  test("a continued Segment opens with the I2VA instruction", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({ start: "previousSegment", hasPreviousClip: true }),
+    );
+    expect(prompt.split("\n\n")[0]).toBe(FIRST_FRAME_INSTRUCTION);
+  });
+
+  test("a Scene start image also opens with the I2VA instruction", () => {
+    const prompt = buildTemplatePrompt(segmentContext({ start: "sceneImage" }));
+    expect(prompt.startsWith(FIRST_FRAME_INSTRUCTION)).toBe(true);
+  });
+
+  test("the Style opens the first shot", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        style: "Anime style",
+        cameraMoves: [cameraMove(0, { shotType: "wide" })],
+      }),
+    );
+    expect(prompt).toContain(
+      "[Shot 1] Anime style, a wide shot frames a small cafe at dawn.",
+    );
+  });
+
+  test("a cut carries its time", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(3.5, { shotType: "close-up" })],
+      }),
+    );
+    expect(prompt).toContain(
+      "[Shot 2] At 00:03.500, the camera cuts to a close-up.",
+    );
+  });
+
+  test("dialogue keeps its language and words inside d tags", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        characters: [character("Jonas")],
+        dialogueLines: [
+          line("Jonas", 1, { text: "Labas, Marija", tone: "calm" }),
+        ],
+      }),
+    );
+    expect(prompt).toContain(
+      "Jonas (S1) says in a calm tone: <d>[Lithuanian] Labas, Marija.</d>",
+    );
+  });
+
+  test("the voice is named at the first line of a speaker only", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        characters: [character("Jonas", { voice: "deep" })],
+        dialogueLines: [line("Jonas", 1), line("Jonas", 4)],
+      }),
+    );
+    expect(prompt.match(/with a deep voice/g)).toHaveLength(1);
+  });
+
+  test("speakers keep their IDs in the order they first speak", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        dialogueLines: [line("Marija", 1), line("Jonas", 3), line("Marija", 6)],
+      }),
+    );
+    expect(prompt.match(/\w+ \(S\d\)/g)).toEqual([
+      "Marija (S1)",
+      "Jonas (S2)",
+      "Marija (S1)",
+    ]);
+  });
+
+  test("a voiceover line keeps the speaker's lips closed", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        dialogueLines: [line("Jonas", 1, { voiceover: true })],
+      }),
+    );
+    expect(prompt).toContain(
+      "Jonas (S1) says in an off-screen voiceover: <d>[Lithuanian] Labas.</d> while Jonas's lips remain completely closed.",
+    );
+  });
+
+  test("a Segment without dialogue says that nobody speaks", () => {
+    expect(buildTemplatePrompt(segmentContext())).toContain("Nobody speaks.");
+  });
+
+  test("ambient sounds go to the soundscape", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sounds: [
+          {
+            fromSec: 0,
+            toSec: 10,
+            description: "rain on the window",
+            kind: "ambient",
+          },
+        ],
+      }),
+    );
+    expect(prompt).toContain("overall_soundscape: Rain on the window.");
+  });
+
+  test("background music goes to non_diegetic_music", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sounds: [
+          {
+            fromSec: 0,
+            toSec: 10,
+            description: "slow solo piano",
+            kind: "music",
+          },
+        ],
+      }),
+    );
+    expect(prompt).toContain("non_diegetic_music: Slow solo piano.");
+  });
+
+  test("without background music the field is N/A", () => {
+    expect(buildTemplatePrompt(segmentContext())).toContain(
+      "non_diegetic_music: N/A",
+    );
+  });
+});
+
+describe("H3 Ref2VA prompt", () => {
+  const withReference = segmentContext({
+    continuityMode: "reference",
+    start: "previousSegment",
+    hasPreviousClip: true,
+    characters: [
+      character("Jonas"),
+      character("Marija", { hasReferenceImage: true, appearance: "red coat" }),
+    ],
+    dialogueLines: [line("Marija", 1)],
+  });
+
+  test("reference mode gives the six Ref2VA sections", () => {
+    expect(sections(buildTemplatePrompt(withReference))).toEqual([
+      "subject_definitions",
+      "summary",
+      "retention_analysis",
+      "detailed_description",
+      "overall_soundscape",
+      "non_diegetic_music",
+    ]);
+  });
+
+  test("a Character with an image becomes a subject defined by its picture", () => {
+    expect(buildTemplatePrompt(withReference)).toContain(
+      "<Subject 1> is Marija in <Picture 1>, red coat.",
+    );
+  });
+
+  test("a continued Segment names the previous clip as Video 1", () => {
+    expect(buildTemplatePrompt(withReference)).toContain(
+      "[video continuation + reference generation] The target video continues the action of <Video 1>",
+    );
+  });
+
+  test("a subject that speaks keeps both its label and its speaker ID", () => {
+    expect(buildTemplatePrompt(withReference)).toContain(
+      "<Subject 1> (S1) says",
+    );
+  });
+
+  test("the Scene start image is Picture 1 and Character pictures follow", () => {
+    const prompt = buildTemplatePrompt({
+      ...withReference,
+      start: "sceneImage",
+    });
+    expect(prompt).toContain("<Subject 1> is Marija in <Picture 2>");
+  });
+
+  test("reference mode without any reference falls back to the base prompt", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({ continuityMode: "reference" }),
+    );
+    expect(prompt.startsWith("integrated_multimodal_description:")).toBe(true);
+  });
+});

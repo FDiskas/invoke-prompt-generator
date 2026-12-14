@@ -1,5 +1,6 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import type { Film } from "@/domain/schema";
+import { upgradeFilm } from "@/domain/filmUpgrade";
 
 export interface StoredImage {
   id: string;
@@ -60,11 +61,12 @@ function database(): Promise<IDBPDatabase<FilmBuilderDb>> {
 
 export async function listFilms(): Promise<Film[]> {
   const films = await (await database()).getAllFromIndex("films", "updatedAt");
-  return films.reverse();
+  return films.reverse().map(upgradeFilm);
 }
 
 export async function getFilm(id: string): Promise<Film | undefined> {
-  return (await database()).get("films", id);
+  const film = await (await database()).get("films", id);
+  return film && upgradeFilm(film);
 }
 
 export async function saveFilm(film: Film): Promise<void> {

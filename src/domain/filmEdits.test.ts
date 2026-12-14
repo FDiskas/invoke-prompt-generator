@@ -3,6 +3,7 @@ import {
   moveScene,
   removeCharacter,
   resizeTrackItem,
+  setDialogueSpeaker,
   setDialogueText,
   splitDialogueLine,
 } from "./filmEdits";
@@ -80,4 +81,54 @@ describe("film edits", () => {
     const { film, speaker } = filmWithLine();
     expect(removeCharacter(film, speaker).scenes[0]?.characterIds).toEqual([]);
   });
+
+  test("a line given to another speaker gets that speaker", () => {
+    const { film, line, sceneId } = withSecondCharacter();
+    const marija = film.characters[1]?.id ?? "";
+    const changed = setDialogueSpeaker(
+      film,
+      { sceneId, itemId: line.id },
+      marija,
+    );
+    expect(changed.scenes[0]?.dialogueLines[0]?.speakerId).toBe(marija);
+  });
+
+  test("the new speaker joins the Scene", () => {
+    const { film, line, sceneId } = withSecondCharacter();
+    const marija = film.characters[1]?.id ?? "";
+    const changed = setDialogueSpeaker(
+      film,
+      { sceneId, itemId: line.id },
+      marija,
+    );
+    expect(changed.scenes[0]?.characterIds).toContain(marija);
+  });
+
+  test("a speaker no longer speaks to itself", () => {
+    const { film, line, sceneId } = withSecondCharacter();
+    const marija = film.characters[1]?.id ?? "";
+    const addressed = setDialogueSpeaker(
+      updateScene(film, 0, {
+        dialogueLines: [{ ...line, addresseeId: marija }],
+      }),
+      { sceneId, itemId: line.id },
+      marija,
+    );
+    expect(addressed.scenes[0]?.dialogueLines[0]).toMatchObject({
+      speakerId: marija,
+      addresseeId: undefined,
+    });
+  });
+
+  test("giving a line to its own speaker changes nothing", () => {
+    const { film, line, sceneId, speaker } = filmWithLine();
+    expect(
+      setDialogueSpeaker(film, { sceneId, itemId: line.id }, speaker),
+    ).toBe(film);
+  });
 });
+
+function withSecondCharacter() {
+  const setup = filmWithLine();
+  return { ...setup, film: withCharacter(setup.film, "Marija") };
+}

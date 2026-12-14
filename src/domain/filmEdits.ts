@@ -218,6 +218,31 @@ export function setDialogueText(
   });
 }
 
+/** Gives a Dialogue Line to another speaker and puts that speaker in the Scene. */
+export function setDialogueSpeaker(
+  film: Film,
+  line: Omit<TrackItemRef, "track">,
+  speakerId: string,
+): Film {
+  const scene = film.scenes.find((candidate) => candidate.id === line.sceneId);
+  const current = scene?.dialogueLines.find(
+    (candidate) => candidate.id === line.itemId,
+  );
+  if (!current || current.speakerId === speakerId) {
+    return film;
+  }
+  const addresseeId =
+    current.addresseeId === speakerId ? undefined : current.addresseeId;
+  const withLine = updateTrackItem(
+    film,
+    line.sceneId,
+    "dialogueLines",
+    line.itemId,
+    { speakerId, addresseeId },
+  );
+  return addCharacterToScene(withLine, line.sceneId, speakerId);
+}
+
 /** Splits a Dialogue Line into two lines that follow each other. */
 export function splitDialogueLine(
   film: Film,

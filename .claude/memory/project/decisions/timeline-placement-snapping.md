@@ -1,8 +1,8 @@
 ---
 name: timeline-placement-snapping
-description: Timeline tracks - camera and dialogue tracks are exclusive (no overlap), sounds may overlap; items snap to edges then grid
+description: Timeline tracks - no overlap on camera/dialogue, sounds stack in lanes, one Dialogue row per Character; snap to edges then grid
 keywords: [timeline, snapping, overlap, camera, dialogue, sound, zoom, dnd-kit]
-source: user request 2026-12-14 (camera snapping, no camera overlap, wheel zoom)
+source: user requests 2026-12-14 (snapping, no camera overlap, wheel zoom, use vertical space: Character rows + splitter)
 updated: 2026-12-14
 ---
 
@@ -10,8 +10,11 @@ updated: 2026-12-14
 - `cameraMoves` and `dialogueLines` are exclusive tracks: items never overlap. `sounds` may overlap.
 - A new item goes to the free gap nearest its drop point and is shortened to fit (min 0.5 s). A moved item goes to the nearest gap where its full length fits; otherwise it stays.
 - Snap order: other item edges and Scene start/end within 8 px, else a grid step that depends on zoom (at least 10 px).
+- Dialogue is shown as one row per Character (plus an "Unknown speaker" row for orphan lines). Dropping a line on a row sets its speaker; dragging a line up or down changes its speaker. The no-overlap rule still covers the whole Scene, across all rows.
+- Overlapping Sounds stack in lanes (`stackInLanes`); the Sounds row is as tall as the most lanes in any Scene.
+- A splitter between Timeline and Segments panel sets the Timeline height (localStorage `editor.timelineHeight`); double-click fits to content.
 - Mouse wheel zooms the Timeline around the cursor; Shift+wheel scrolls.
-- Code: `src/domain/trackPlacement.ts`, `src/domain/timelineSnap.ts`, `src/components/editor/dropRules.ts`.
+- Code: `src/domain/trackPlacement.ts`, `src/domain/timelineSnap.ts`, `src/domain/trackLanes.ts`, `src/components/editor/dropRules.ts`.
 
 ### Why
 - One camera only (GLOSSARY: Camera Move) and no overlapping dialogue (one speaker gives a clearer H3 prompt).

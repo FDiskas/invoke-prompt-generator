@@ -17,6 +17,29 @@ bun fmt         # format
 bun run build   # production build into dist/
 ```
 
+## Connecting to Invoke (optional)
+
+The Invoke connection fills LoRA fields from your Invoke model list and uploads start and reference images. The browser calls the Invoke API directly, so Invoke must allow this page's origin (CORS).
+
+1. Open `invokeai.yaml` in your Invoke root folder and add:
+
+   ```yaml
+   # Put user settings here - see https://invoke.ai/configuration/invokeai-yaml/:
+   multiuser: false
+
+   allow_origins:
+     - http://localhost:3000   # replace with your page's exact origin
+   allow_methods: ["*"]
+   allow_headers: ["*"]
+   allow_credentials: true
+   ```
+
+   The origin must match exactly: scheme, host and port, with no trailing slash.
+2. Restart Invoke.
+3. In this app, open **Settings**, set **Invoke URL** (for example `http://localhost:9090`) and click **Test connection**. With `multiuser: false`, leave **Access token** empty.
+
+Without a connection, export still works: you pick the LoRAs and images in the Invoke form.
+
 ## Using the exported workflow
 
 1. In Invoke, open the Workflow Editor and load the downloaded `*.workflow.json`.

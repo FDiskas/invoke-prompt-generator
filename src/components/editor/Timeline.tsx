@@ -1,8 +1,10 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import {
+  AudioLinesIcon,
   ClapperboardIcon,
   ImageIcon,
   MessageSquareIcon,
+  MicOffIcon,
   MusicIcon,
   VideoIcon,
 } from "lucide-react";
@@ -23,6 +25,12 @@ import type {
 import type { Segment } from "@/domain/segmentation";
 import { FPS, secondsToFrames } from "@/domain/timing";
 import { gridSecondsFor, snapOptions, snapTime } from "@/domain/timelineSnap";
+import {
+  type DialogueLane,
+  dialogueLanes,
+  linesInLane,
+  stackInLanes,
+} from "@/domain/trackLanes";
 import { translate as t } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
@@ -35,6 +43,9 @@ export const MAX_PIXELS_PER_SECOND = 240;
 const LABEL_WIDTH_PX = 128;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const MIN_SCENE_SECONDS = 1;
+const CAMERA_ROW_PX = 56;
+const LANE_PX = 44;
+const ITEM_INSET_PX = 6;
 
 interface TrackStyle {
   track: TrackName;
@@ -43,7 +54,7 @@ interface TrackStyle {
   item: string;
 }
 
-const TRACKS: readonly TrackStyle[] = [
+const TRACK_STYLES: readonly TrackStyle[] = [
   {
     track: "cameraMoves",
     label: () => t.cameraMoves,
@@ -59,10 +70,32 @@ const TRACKS: readonly TrackStyle[] = [
   {
     track: "sounds",
     label: () => t.sounds,
-    icon: <MusicIcon className="size-3.5" />,
+    icon: <AudioLinesIcon className="size-3.5" />,
     item: "border-emerald-500 bg-emerald-500/15 text-emerald-950 dark:text-emerald-100",
   },
 ];
+
+function trackStyle(track: TrackName): TrackStyle {
+  const style = TRACK_STYLES.find((candidate) => candidate.track === track);
+  if (!style) {
+    throw new Error(`No style for track ${track}`);
+  }
+  return style;
+}
+
+/** Background music and voiceover lines get their own icon, so they stand out on their row. */
+function itemIcon(
+  track: TrackName,
+  item: DialogueLine | Sound | CameraMove,
+): ReactNode {
+  if (track === "sounds" && (item as Sound).kind === "music") {
+    return <MusicIcon className="size-3.5" />;
+  }
+  if (track === "dialogueLines" && (item as DialogueLine).voiceover) {
+    return <MicOffIcon className="size-3.5" />;
+  }
+  return trackStyle(track).icon;
+}
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -95,19 +128,39 @@ function isSelected(
   return selection.kind === track && selection.itemId === itemId;
 }
 
-interface TrackItemProps {
-  scene: Scene;
-  style: TrackStyle;
-  item: DialogueLine | Sound | CameraMove;
-  pixelsPerSecond: number;
+/** Vertical place of an item inside its drop zone. */
+interface ItemRow {
+  topPx: number;
+  heightPx: number;
 }
 
-function TrackItem({ scene, style, item, pixelsPerSecond }: TrackItemProps) {
+function rowOf(lane: number, laneHeightPx: number): ItemRow {
+  return {
+    topPx: lane * laneHeightPx + ITEM_INSET_PX,
+    heightPx: laneHeightPx - 2 * ITEM_INSET_PX,
+  };
+}
+
+interface TrackItemProps {
+  scene: Scene;
+  track: TrackName;
+  item: DialogueLine | Sound | CameraMove;
+  pixelsPerSecond: number;
+  row: ItemRow;
+}
+
+function TrackItem({
+  scene,
+  track,
+  item,
+  pixelsPerSecond,
+  row,
+}: TrackItemProps) {
+  const style = trackStyle(track);
   const film = useAppStore((state) => state.film);
   const selection = useAppStore((state) => state.selection);
   const select = useAppStore((state) => state.select);
   const editFilm = useAppStore((state) => state.editFilm);
-  const { track } = style;
   const payload: DragPayload = {
     kind: "existingItem",
     sceneId: scene.id,
@@ -123,6 +176,8 @@ function TrackItem({ scene, style, item, pixelsPerSecond }: TrackItemProps) {
     return null;
   }
   const label = itemLabel(film, track, item);
+  const shownLabel =
+    track === "dialogueLines" ? (item as DialogueLine).text || "…" : label;
   const seconds = `${item.startSec.toFixed(1)}–${item.endSec.toFixed(1)} s`;
 
   return (
@@ -136,10 +191,14 @@ function TrackItem({ scene, style, item, pixelsPerSecond }: TrackItemProps) {
       style={{
         left: item.startSec * pixelsPerSecond,
         width: Math.max(10, (item.endSec - item.startSec) * pixelsPerSecond),
-        transform: transform ? `translateX(${transform.x}px)` : undefined,
+        top: row.topPx,
+        height: row.heightPx,
+        transform: transform
+          ? `translate(${transform.x}px, ${transform.y}px)`
+          : undefined,
       }}
       className={cn(
-        "group absolute top-1.5 bottom-1.5 flex cursor-grab items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-2 text-xs shadow-xs select-none active:cursor-grabbing",
+        "group absolute flex cursor-grab items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-2 text-xs shadow-xs select-none active:cursor-grabbing",
         style.item,
         isSelected(selection, track, item.id) &&
           "ring-2 ring-ring ring-offset-1 ring-offset-background",
@@ -147,8 +206,8 @@ function TrackItem({ scene, style, item, pixelsPerSecond }: TrackItemProps) {
       )}
       title={`${label}\n${seconds}`}
     >
-      <span className="shrink-0 opacity-70">{style.icon}</span>
-      <span className="truncate font-medium">{label}</span>
+      <span className="shrink-0 opacity-70">{itemIcon(track, item)}</span>
+      <span className="truncate font-medium">{shownLabel}</span>
       <div
         className="absolute top-0 right-0 bottom-0 w-2 cursor-ew-resize opacity-0 transition-opacity group-hover:opacity-100 hover:bg-foreground/20"
         onPointerDown={(event) =>
@@ -224,10 +283,104 @@ function CharacterAvatars({
   );
 }
 
+/** Rows the Timeline shows, the same in every Scene. */
+interface TrackLayout {
+  dialogueLanes: readonly DialogueLane[];
+  soundLaneCount: number;
+}
+
+function trackLayout(film: Film): TrackLayout {
+  return {
+    dialogueLanes: dialogueLanes(film),
+    soundLaneCount: Math.max(
+      1,
+      ...film.scenes.map((scene) => stackInLanes(scene.sounds).laneCount),
+    ),
+  };
+}
+
+interface TrackRowsProps {
+  film: Film;
+  scene: Scene;
+  pixelsPerSecond: number;
+  layout: TrackLayout;
+}
+
+function TrackRows({ film, scene, pixelsPerSecond, layout }: TrackRowsProps) {
+  const sounds = stackInLanes(scene.sounds);
+  return (
+    <>
+      <DropZone
+        id={`scene-${scene.id}-cameraMoves`}
+        target={{ kind: "sceneTrack", sceneId: scene.id, track: "cameraMoves" }}
+        className="relative border-b"
+      >
+        <div style={{ height: CAMERA_ROW_PX }}>
+          {scene.cameraMoves.map((item) => (
+            <TrackItem
+              key={item.id}
+              scene={scene}
+              track="cameraMoves"
+              item={item}
+              pixelsPerSecond={pixelsPerSecond}
+              row={rowOf(0, CAMERA_ROW_PX)}
+            />
+          ))}
+        </div>
+      </DropZone>
+      {layout.dialogueLanes.map((lane) => (
+        <DropZone
+          key={lane.speaker?.id ?? "unknown"}
+          id={`scene-${scene.id}-dialogue-${lane.speaker?.id ?? "unknown"}`}
+          target={{
+            kind: "sceneTrack",
+            sceneId: scene.id,
+            track: "dialogueLines",
+            speakerId: lane.speaker?.id,
+          }}
+          className="relative border-b border-dashed"
+        >
+          <div style={{ height: LANE_PX }}>
+            {linesInLane(film, scene.dialogueLines, lane).map((item) => (
+              <TrackItem
+                key={item.id}
+                scene={scene}
+                track="dialogueLines"
+                item={item}
+                pixelsPerSecond={pixelsPerSecond}
+                row={rowOf(0, LANE_PX)}
+              />
+            ))}
+          </div>
+        </DropZone>
+      ))}
+      <DropZone
+        id={`scene-${scene.id}-sounds`}
+        target={{ kind: "sceneTrack", sceneId: scene.id, track: "sounds" }}
+        className="relative border-t border-b"
+      >
+        <div style={{ height: layout.soundLaneCount * LANE_PX }}>
+          {scene.sounds.map((item) => (
+            <TrackItem
+              key={item.id}
+              scene={scene}
+              track="sounds"
+              item={item}
+              pixelsPerSecond={pixelsPerSecond}
+              row={rowOf(sounds.laneOf.get(item.id) ?? 0, LANE_PX)}
+            />
+          ))}
+        </div>
+      </DropZone>
+    </>
+  );
+}
+
 interface SceneColumnProps {
   scene: Scene;
   sceneIndex: number;
   pixelsPerSecond: number;
+  layout: TrackLayout;
   boundaries: readonly { frame: number; segmentIndex: number }[];
 }
 
@@ -235,6 +388,7 @@ function SceneColumn({
   scene,
   sceneIndex,
   pixelsPerSecond,
+  layout,
   boundaries,
 }: SceneColumnProps) {
   const film = useAppStore((state) => state.film);
@@ -295,24 +449,12 @@ function SceneColumn({
           </span>
         </button>
       </DropZone>
-      {TRACKS.map((style) => (
-        <DropZone
-          key={style.track}
-          id={`scene-${scene.id}-${style.track}`}
-          target={{ kind: "sceneTrack", sceneId: scene.id, track: style.track }}
-          className="relative h-14 border-b"
-        >
-          {scene[style.track].map((item) => (
-            <TrackItem
-              key={item.id}
-              scene={scene}
-              style={style}
-              item={item}
-              pixelsPerSecond={pixelsPerSecond}
-            />
-          ))}
-        </DropZone>
-      ))}
+      <TrackRows
+        film={film}
+        scene={scene}
+        pixelsPerSecond={pixelsPerSecond}
+        layout={layout}
+      />
       {boundaries.map(({ frame, segmentIndex }) => (
         <div
           key={frame}
@@ -349,6 +491,56 @@ function SceneColumn({
         }
       />
     </div>
+  );
+}
+
+function dialogueLaneLabel(film: Film, lane: DialogueLane): ReactNode {
+  if (lane.speaker) {
+    return (
+      <>
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-[10px] font-semibold text-amber-950 dark:text-amber-100">
+          {lane.speaker.name.charAt(0).toUpperCase()}
+        </span>
+        <span className="truncate">{lane.speaker.name}</span>
+      </>
+    );
+  }
+  return film.characters.length === 0
+    ? t.dialogueLines
+    : t.timelineUnknownSpeaker;
+}
+
+/** Names of the rows, in the sticky column at the left of the Timeline. */
+function TrackLabels({ film, layout }: { film: Film; layout: TrackLayout }) {
+  const camera = trackStyle("cameraMoves");
+  const dialogue = trackStyle("dialogueLines");
+  const sounds = trackStyle("sounds");
+  return (
+    <>
+      <div
+        className="flex items-center gap-2 border-b px-3"
+        style={{ height: CAMERA_ROW_PX + 1 }}
+      >
+        {camera.icon} {camera.label()}
+      </div>
+      {layout.dialogueLanes.map((lane) => (
+        <div
+          key={lane.speaker?.id ?? "unknown"}
+          className="flex items-center gap-2 border-b border-dashed px-3"
+          style={{ height: LANE_PX + 1 }}
+          title={dialogue.label()}
+        >
+          <span className="shrink-0">{dialogue.icon}</span>
+          {dialogueLaneLabel(film, lane)}
+        </div>
+      ))}
+      <div
+        className="flex items-start gap-2 border-t border-b px-3 pt-3.5"
+        style={{ height: layout.soundLaneCount * LANE_PX + 2 }}
+      >
+        {sounds.icon} {sounds.label()}
+      </div>
+    </>
   );
 }
 
@@ -435,12 +627,13 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
     (sum, scene) => sum + scene.durationSec,
     0,
   );
+  const layout = trackLayout(film);
   let sceneStartFrame = 0;
 
   return (
     <div
       ref={scroller}
-      className="relative min-h-0 flex-1 overflow-auto bg-muted/30"
+      className="relative min-h-0 flex-auto overflow-auto bg-muted/30"
     >
       <div className="inline-flex min-w-full flex-col">
         <div className="sticky top-0 z-20 flex">
@@ -460,14 +653,7 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
             <div className="flex h-16 items-center gap-2 border-b px-3">
               <ClapperboardIcon className="size-3.5" /> {t.scenes}
             </div>
-            {TRACKS.map(({ track, label, icon }) => (
-              <div
-                key={track}
-                className="flex h-14 items-center gap-2 border-b px-3"
-              >
-                {icon} {label()}
-              </div>
-            ))}
+            <TrackLabels film={film} layout={layout} />
           </div>
           {film.scenes.map((scene, sceneIndex) => {
             const boundaries = boundariesInScene(
@@ -482,6 +668,7 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
                 scene={scene}
                 sceneIndex={sceneIndex}
                 pixelsPerSecond={pixelsPerSecond}
+                layout={layout}
                 boundaries={boundaries}
               />
             );

@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { buildTemplatePrompt } from "@/domain/promptTemplate";
 import type { SegmentContext } from "@/domain/segmentContext";
+import baseModesGuide from "../../.agents/skills/h3-prompt-writing/references/base-en.txt";
+import referenceModeGuide from "../../.agents/skills/h3-prompt-writing/references/ref-en.txt";
 import type { AppSettings } from "@/storage/database";
 import {
   GeminiClient,
@@ -15,16 +18,34 @@ Rewrite the user's text as a vivid, concrete English description for a video mod
 Translate it to English if needed. Keep every fact the user gave. Do not add story events or new characters.
 Answer with the description only, at most 80 words, no quotes, no lists.`;
 
-const SEGMENTS_SYSTEM = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt.
-The clips are joined into one continuous film. You get a JSON list of segments with their timeline content.
-For each segment, write one English prompt of 60-160 words that:
-- describes the setting, the characters' appearance, the camera shot and movement, and actions in time order;
-- keeps the same look, lighting, clothing and ambient sound across segments, so the joins are invisible;
-- for "previousSegment" starts, continues the previous segment's action without restarting it;
-- quotes every dialogue line verbatim in its original language, says who speaks to whom, the language and the tone, and keeps the given time order;
-- names the ambient sounds of the segment;
-- never invents dialogue; if a segment has no dialogue, nobody speaks.
+const SEGMENTS_RULES = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt.
+The clips are joined into one continuous film. You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") that already has the correct H3 structure for its mode.
+For each segment, rewrite the draft into a richer H3 prompt that follows the guides below. Rules:
+- Keep the draft's format. A base draft keeps its instruction line (when it has one) and the fields integrated_multimodal_description, overall_soundscape and non_diegetic_music. A full-reference draft keeps its six sections and uses every reference label exactly as the draft defines it; do not add labels.
+- Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
+- Keep the style word for word: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
+- Add concrete detail about composition, appearance, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration.
+- Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A segment that starts from the previous one continues its action without restarting it.
+- Never invent dialogue, characters or plot events. If a draft says nobody speaks, nobody speaks.
 Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.`;
+
+/** System prompt for writing Segment Prompts: the rules plus the H3 guides the drafts need. */
+export function segmentsSystemPrompt(
+  contexts: readonly SegmentContext[],
+): string {
+  const usesReferences = contexts.some(
+    (context) => context.continuityMode === "reference",
+  );
+  return [
+    SEGMENTS_RULES,
+    `=== H3 guide: base modes (T2VA, I2VA, FL2VA, L2VA) ===\n${baseModesGuide}`,
+    ...(usesReferences
+      ? [
+          `=== H3 guide: full-reference mode (Ref2VA) ===\n${referenceModeGuide}`,
+        ]
+      : []),
+  ].join("\n\n");
+}
 
 const segmentPromptsSchema = z.object({
   prompts: z.array(
@@ -59,9 +80,14 @@ export class PromptAssistant {
     filmTitle: string,
     contexts: readonly SegmentContext[],
   ): Promise<WrittenSegmentPrompt[]> {
+    const segments = contexts.map((context) => ({
+      segmentIndex: context.segmentIndex,
+      context,
+      draft: buildTemplatePrompt(context),
+    }));
     const answer = await this.client.complete(this.model, {
-      system: SEGMENTS_SYSTEM,
-      user: JSON.stringify({ film: filmTitle, segments: contexts }),
+      system: segmentsSystemPrompt(contexts),
+      user: JSON.stringify({ film: filmTitle, segments }),
       expectJson: true,
     });
     const wanted = new Set(contexts.map((context) => context.segmentIndex));

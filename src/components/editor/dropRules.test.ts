@@ -124,4 +124,49 @@ describe("applyDrop", () => {
     });
     expect(result.scenes[0]?.cameraMoves[0]?.startSec).toBe(soundEnd);
   });
+
+  test("a new dialogue line dropped on a Character row is spoken by that Character", () => {
+    const { film, sceneId } = sceneFilm();
+    const withMarija = withCharacter(film, "Marija");
+    const marija = withMarija.characters[1]?.id ?? "";
+    const result = drop(withMarija, {
+      payload: { kind: "newItem", track: "dialogueLines" },
+      target: {
+        kind: "sceneTrack",
+        sceneId,
+        track: "dialogueLines",
+        speakerId: marija,
+      },
+      position: AT_START,
+    });
+    expect(result.scenes[0]?.dialogueLines[0]?.speakerId).toBe(marija);
+  });
+
+  test("a dialogue line moved to another Character row changes its speaker", () => {
+    const { film, sceneId, characterId } = sceneFilm();
+    const withMarija = withCharacter(film, "Marija");
+    const marija = withMarija.characters[1]?.id ?? "";
+    const spoken = drop(withMarija, {
+      payload: { kind: "character", characterId },
+      target: { kind: "sceneTrack", sceneId, track: "dialogueLines" },
+      position: AT_START,
+    });
+    const itemId = spoken.scenes[0]?.dialogueLines[0]?.id ?? "";
+    const result = drop(spoken, {
+      payload: {
+        kind: "existingItem",
+        sceneId,
+        track: "dialogueLines",
+        itemId,
+      },
+      target: {
+        kind: "sceneTrack",
+        sceneId,
+        track: "dialogueLines",
+        speakerId: marija,
+      },
+      position: AT_START,
+    });
+    expect(result.scenes[0]?.dialogueLines[0]?.speakerId).toBe(marija);
+  });
 });

@@ -10,6 +10,7 @@ import {
   addTrackItem,
   fitFilmToScenes,
   moveTrackItem,
+  setDialogueSpeaker,
   type TrackItemRef,
   type TrackName,
 } from "@/domain/filmEdits";
@@ -24,7 +25,13 @@ export type DragPayload =
   | { kind: "existingItem"; sceneId: string; track: TrackName; itemId: string };
 
 export type DropTarget =
-  | { kind: "sceneTrack"; sceneId: string; track: TrackName }
+  | {
+      kind: "sceneTrack";
+      sceneId: string;
+      track: TrackName;
+      /** Set on a Dialogue row: the Character who speaks lines dropped there. */
+      speakerId?: string;
+    }
   | { kind: "sceneCharacters"; sceneId: string }
   | { kind: "timelineEnd" };
 
@@ -142,14 +149,22 @@ export function applyDrop(
   if (!sceneId) {
     return { film };
   }
+  const speakerId =
+    target.kind === "sceneTrack" && target.track === "dialogueLines"
+      ? target.speakerId
+      : undefined;
   if (payload.kind === "existingItem") {
     if (payload.sceneId !== sceneId) {
       return { film };
     }
     const startSec = snappedItemStart(film, payload, position);
+    const moved =
+      startSec === undefined ? film : moveTrackItem(film, payload, startSec);
     return {
       film:
-        startSec === undefined ? film : moveTrackItem(film, payload, startSec),
+        payload.track === "dialogueLines" && speakerId
+          ? setDialogueSpeaker(moved, payload, speakerId)
+          : moved,
     };
   }
   if (payload.kind === "character") {
@@ -163,7 +178,12 @@ export function applyDrop(
     }
     return { film: addCharacterToScene(film, sceneId, payload.characterId) };
   }
-  return dropNewItem(film, { sceneId, track: payload.track, atSec });
+  return dropNewItem(film, {
+    sceneId,
+    track: payload.track,
+    atSec,
+    speakerId,
+  });
 }
 
 /** Where a dragged Timeline item would start after snapping, or undefined if it is gone. */

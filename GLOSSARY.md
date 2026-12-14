@@ -31,15 +31,15 @@ A person or creature defined once per Film by name, appearance description, opti
 _Avoid_: Actor, persona, person
 
 **Dialogue Line**:
-One utterance on the Timeline: which Character speaks, to whom, the exact text, the language and the tone.
+One utterance on the Timeline: which Character speaks, to whom, the exact text, the language and the tone. A voiceover line is heard while the speaker's lips stay closed.
 _Avoid_: Speech, line, subtitle
 
 **Sound**:
-A described background sound or atmosphere over a time range of the Timeline; Sounds may overlap.
+A described sound over a time range of the Timeline: ambient (heard in the scene) or background music (heard only by the audience). Sounds may overlap.
 _Avoid_: Audio, track, SFX
 
 **Camera Move**:
-A shot type (wide, medium, close-up) plus a movement (static, pan, tilt, zoom, dolly) over a time range; one camera only, so Camera Moves never overlap.
+A shot type (wide, medium, close-up) plus a movement (static, push in, pan, truck, tilt, arc, …) with an amplitude and a speed, over a time range; one camera only, so Camera Moves never overlap. A new shot type is a cut; a new movement with the same shot type is not.
 _Avoid_: Camera, angle, shot
 
 **Reference Image**:
@@ -51,6 +51,10 @@ _Avoid_: Start picture, init image
 **Quality Level**:
 One of Low (480p), Medium (544p), High (768 lowres), Ultra (768 highres).
 _Avoid_: Resolution, preset
+
+**Style**:
+The visual look of the Film (for example live-action cinematic, anime, claymation), kept the same in every Scene. A Scene may set its own Style, or no Style, in place of the Film Style.
+_Avoid_: Theme, look, filter
 
 **Aspect Ratio**:
 The frame proportion of a Film, such as 16:9, 9:16 or 1:1.
@@ -75,7 +79,7 @@ An optional Gemini or OpenAI model, chosen by the user, that expands description
 _Avoid_: AI, helper, copilot
 
 **Segment Prompt**:
-The final text given to MiniMax H3 for one Segment, including its Characters, Camera Move, Sounds and Dialogue Lines.
+The final text given to MiniMax H3 for one Segment, in the H3 prompt format, including its Characters, Camera Moves, Sounds and Dialogue Lines.
 _Avoid_: Prompt, description
 
 **Stale Segment Prompt**:

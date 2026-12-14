@@ -12,12 +12,11 @@ import {
   choicesOf,
   Field,
   NumberField,
+  SwitchField,
   TextAreaField,
   TextField,
 } from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { randomSeed } from "@/domain/factories";
 import {
   fitFilmToScenes,
@@ -26,6 +25,7 @@ import {
   removeCharacterFromScene,
   removeScene,
   removeTrackItem,
+  setDialogueSpeaker,
   setDialogueText,
   splitDialogueLine,
   type TrackName,
@@ -35,7 +35,9 @@ import {
 } from "@/domain/filmEdits";
 import {
   ASPECT_RATIOS,
+  CAMERA_AMPLITUDES,
   CAMERA_MOVEMENTS,
+  CAMERA_SPEEDS,
   type CameraMove,
   type ContinuityMode,
   type DialogueLine,
@@ -44,12 +46,15 @@ import {
   type Scene,
   SHOT_TYPES,
   type Sound,
+  type SoundKind,
 } from "@/domain/schema";
+import { hasAmplitudeAndSpeed } from "@/domain/h3/phrases";
 import { MAX_DIALOGUE_SECONDS } from "@/domain/timing";
 import { totalSceneSeconds } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
 import { type Selection, useAppStore } from "@/state/appStore";
 import { AssistButton, ImagePicker, LoraListEditor } from "./inspectorWidgets";
+import { StyleField } from "./StyleField";
 
 type EditFilm = (change: (film: Film) => Film) => void;
 
@@ -127,6 +132,11 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
           {t.filmFitToScenes}
         </Button>
       </div>
+      <StyleField
+        value={film.style}
+        onChange={(style) => set({ style })}
+        hint={t.styleFilmHint}
+      />
       <ChoiceField
         label={t.quality}
         value={film.quality}
@@ -168,16 +178,12 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
           <DicesIcon />
         </Button>
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="turbo-lora" className="text-sm">
-          {t.turboLora}
-        </Label>
-        <Switch
-          id="turbo-lora"
-          checked={film.useTurboLora}
-          onCheckedChange={(useTurboLora) => set({ useTurboLora })}
-        />
-      </div>
+      <SwitchField
+        id="turbo-lora"
+        label={t.turboLora}
+        checked={film.useTurboLora}
+        onChange={(useTurboLora) => set({ useTurboLora })}
+      />
       <LoraListEditor
         label={t.filmLoras}
         loras={film.loras}
@@ -241,6 +247,13 @@ function SceneInspector({
         label={t.title}
         value={scene.title}
         onChange={(title) => set({ title })}
+      />
+      <StyleField
+        key={scene.id}
+        value={scene.style}
+        onChange={(style) => set({ style })}
+        filmStyle={film.style ?? ""}
+        hint={t.styleSceneHint}
       />
       <TextAreaField
         label={t.sceneDescription}
@@ -461,7 +474,15 @@ function DialogueInspector({
         label={t.dialogueSpeaker}
         value={item.speakerId}
         choices={characterChoices}
-        onChange={(speakerId) => set({ speakerId })}
+        onChange={(speakerId) =>
+          editFilm((current) =>
+            setDialogueSpeaker(
+              current,
+              { sceneId, itemId: item.id },
+              speakerId,
+            ),
+          )
+        }
       />
       <ChoiceField
         label={t.dialogueAddressee}
@@ -492,6 +513,13 @@ function DialogueInspector({
         label={t.dialogueTone}
         value={item.tone}
         onChange={(tone) => set({ tone })}
+      />
+      <SwitchField
+        id={`voiceover-${item.id}`}
+        label={t.dialogueVoiceover}
+        hint={t.dialogueVoiceoverHint}
+        checked={item.voiceover ?? false}
+        onChange={(voiceover) => set({ voiceover })}
       />
       <TimingFields
         track="dialogueLines"
@@ -525,10 +553,15 @@ function SoundInspector({
   item,
   editFilm,
 }: TrackItemInspectorProps<Sound>) {
-  const set = (description: string) =>
+  const set = (change: Partial<Sound>) =>
     editFilm((current) =>
-      updateTrackItem(current, sceneId, "sounds", item.id, { description }),
+      updateTrackItem(current, sceneId, "sounds", item.id, change),
     );
+  const setDescription = (description: string) => set({ description });
+  const kinds: { value: SoundKind; label: string }[] = [
+    { value: "ambient", label: t.soundKindAmbient },
+    { value: "music", label: t.soundKindMusic },
+  ];
   return (
     <Panel
       title={t.sound}
@@ -542,12 +575,22 @@ function SoundInspector({
         />
       }
     >
+      <ChoiceField
+        label={t.soundKind}
+        value={item.kind ?? "ambient"}
+        choices={kinds}
+        onChange={(kind) => set({ kind })}
+      />
       <TextAreaField
         label={t.soundDescription}
         value={item.description}
-        onChange={set}
+        onChange={setDescription}
         action={
-          <AssistButton kind="sound" text={item.description} onResult={set} />
+          <AssistButton
+            kind="sound"
+            text={item.description}
+            onResult={setDescription}
+          />
         }
       />
       <TimingFields
@@ -594,6 +637,22 @@ function CameraInspector({
         choices={choicesOf(CAMERA_MOVEMENTS)}
         onChange={(movement) => set({ movement })}
       />
+      {hasAmplitudeAndSpeed(item.movement) && (
+        <div className="grid grid-cols-2 gap-2">
+          <ChoiceField
+            label={t.cameraAmplitude}
+            value={item.amplitude ?? "normal"}
+            choices={choicesOf(CAMERA_AMPLITUDES)}
+            onChange={(amplitude) => set({ amplitude })}
+          />
+          <ChoiceField
+            label={t.cameraSpeed}
+            value={item.speed ?? "normal"}
+            choices={choicesOf(CAMERA_SPEEDS)}
+            onChange={(speed) => set({ speed })}
+          />
+        </div>
+      )}
       <TimingFields
         track="cameraMoves"
         sceneId={sceneId}

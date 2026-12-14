@@ -16,7 +16,7 @@ import {
   ZoomInIcon,
   ZoomOutIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/feedback/IconButton";
 import { ThemeToggle } from "@/components/feedback/ThemeToggle";
@@ -31,6 +31,7 @@ import { resolveSegments } from "@/domain/segmentPrompts";
 import { validateFilm } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
 import { downloadFilmWorkflow } from "@/services/workflowExport";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/state/appStore";
 import { referencedImageIds } from "@/storage/catalogTransfer";
 import {
@@ -47,6 +48,7 @@ import {
   MIN_PIXELS_PER_SECOND,
   Timeline,
 } from "./Timeline";
+import { TimelineSplitter, useTimelineHeight } from "./TimelineSplitter";
 import { validationMessage } from "./validationMessages";
 
 const DRAG_ACTIVATION_PX = 5;
@@ -130,7 +132,10 @@ function useEditorShortcuts() {
   }, [select, editFilm]);
 }
 
-/** Shows Timeline items at their snapped position while they are dragged, and keeps them on their track. */
+/**
+ * Shows Timeline items at their snapped position while they are dragged. Dialogue lines may also move
+ * up and down to another speaker's row; other items stay on their row.
+ */
 function snapToTimeline(pixelsPerSecond: number): Modifier {
   return ({ transform, active }) => {
     const payload = active?.data.current as DragPayload | undefined;
@@ -145,13 +150,14 @@ function snapToTimeline(pixelsPerSecond: number): Modifier {
       deltaSec: transform.x / pixelsPerSecond,
       pixelsPerSecond,
     });
+    const y = payload.track === "dialogueLines" ? transform.y : 0;
     if (!item || startSec === undefined) {
-      return { ...transform, y: 0 };
+      return { ...transform, y };
     }
     return {
       ...transform,
       x: (startSec - item.startSec) * pixelsPerSecond,
-      y: 0,
+      y,
     };
   };
 }
@@ -176,6 +182,8 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   );
   const [activeLabel, setActiveLabel] = useState("");
   const [showIssues, setShowIssues] = useState(false);
+  const [timelineHeight, setTimelineHeight] = useTimelineHeight();
+  const timelineBox = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: DRAG_ACTIVATION_PX },
@@ -365,10 +373,25 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
         <div className="flex min-h-0 flex-1">
           <Library />
           <main className="flex min-w-0 flex-1 flex-col">
-            <Timeline
-              pixelsPerSecond={pixelsPerSecond}
-              onZoom={zoomTo}
-              segments={segments.map((resolved) => resolved.segment)}
+            <div
+              ref={timelineBox}
+              className={cn(
+                "flex min-h-0 flex-col",
+                timelineHeight === undefined
+                  ? "max-h-[60%] flex-none"
+                  : "shrink-0",
+              )}
+              style={{ height: timelineHeight }}
+            >
+              <Timeline
+                pixelsPerSecond={pixelsPerSecond}
+                onZoom={zoomTo}
+                segments={segments.map((resolved) => resolved.segment)}
+              />
+            </div>
+            <TimelineSplitter
+              timeline={timelineBox}
+              onChange={setTimelineHeight}
             />
             <SegmentsPanel segments={segments} />
           </main>

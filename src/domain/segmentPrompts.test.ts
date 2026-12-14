@@ -51,7 +51,35 @@ describe("resolveSegments", () => {
       dialogueLines: [line],
     });
     expect(resolveSegments(film)[0]?.prompt).toContain(
-      'says in Lithuanian, calm tone: "Labas, Marija"',
+      "<d>[Lithuanian] Labas, Marija.</d>",
     );
+  });
+
+  test("the template opens the first shot with the Film Style", () => {
+    const film = { ...filmWithScenes([5]), style: "Anime style" };
+    expect(resolveSegments(film)[0]?.prompt).toContain(
+      "[Shot 1] Anime style, ",
+    );
+  });
+
+  test("the template uses the Scene Style when the Scene sets one", () => {
+    const film = updateScene(
+      { ...filmWithScenes([5]), style: "Anime style" },
+      0,
+      { style: "Vintage film, 16mm grain" },
+    );
+    expect(resolveSegments(film)[0]?.prompt).toContain(
+      "[Shot 1] Vintage film, 16mm grain, ",
+    );
+  });
+
+  test("a Style change makes the saved prompt stale", () => {
+    const film = { ...filmWithSavedPrompt(), style: "Anime style" };
+    expect(resolveSegments(film)[0]?.status).toBe("stale");
+  });
+
+  test("an empty Film Style keeps the saved prompt current", () => {
+    const film = { ...filmWithSavedPrompt(), style: "" };
+    expect(resolveSegments(film)[0]?.status).toBe("current");
   });
 });

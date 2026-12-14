@@ -1,0 +1,144 @@
+import type { SegmentContext } from "../segmentContext";
+import {
+  asSentence,
+  cameraMotion,
+  inSentence,
+  shotPhrase,
+  spokenText,
+  timestamp,
+  voicePhrase,
+} from "./phrases";
+import { type PlannedShot, planShots } from "./shotPlan";
+
+type Character = SegmentContext["characters"][number];
+type DialogueLine = SegmentContext["dialogueLines"][number];
+
+/** How a prompt format names Characters: by name, or by reference label. */
+export interface CharacterNaming {
+  /** Full name used where a Character first appears. */
+  introduce(character: Character): string;
+  /** Short name used before a speaker ID and in later mentions. */
+  refer(name: string): string;
+}
+
+/** Gives each speaker an H3 speaker ID (S1, S2, …) in the order they first speak. */
+class SpeakerIds {
+  private readonly ids = new Map<string, string>();
+
+  /** The speaker's ID, and whether this is its first vocal event. */
+  idOf(name: string): { id: string; isFirst: boolean } {
+    const known = this.ids.get(name);
+    if (known) {
+      return { id: known, isFirst: false };
+    }
+    const id = `S${this.ids.size + 1}`;
+    this.ids.set(name, id);
+    return { id, isFirst: true };
+  }
+}
+
+interface ShotWriting {
+  context: SegmentContext;
+  naming: CharacterNaming;
+  speakers: SpeakerIds;
+}
+
+function introduceCharacter(naming: CharacterNaming, character: Character) {
+  const appearance = inSentence(character.appearance);
+  const who = naming.introduce(character);
+  return appearance
+    ? `${who}, ${appearance}, is in the scene.`
+    : `${who} is in the scene.`;
+}
+
+function describeLine(
+  { context, naming, speakers }: ShotWriting,
+  line: DialogueLine,
+): string {
+  const speaker = naming.refer(line.speaker);
+  const { id, isFirst } = speakers.idOf(line.speaker);
+  const voice = context.characters.find(
+    (character) => character.name === line.speaker,
+  )?.voice;
+  const voiced =
+    isFirst && voice?.trim() ? `, with ${voicePhrase(voice)},` : "";
+  const tone =
+    line.tone && line.tone !== "neutral" ? ` in a ${line.tone} tone` : "";
+  const words = `<d>[${line.language}] ${spokenText(line.text)}</d>`;
+  if (line.voiceover) {
+    return `${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;
+  }
+  const addressee = line.addressee ? ` to ${naming.refer(line.addressee)}` : "";
+  return `${speaker} (${id})${voiced} says${addressee}${tone}: ${words}`;
+}
+
+function describeMotions(shot: PlannedShot): string[] {
+  return shot.cameraMoves.map(
+    (move, index) =>
+      `${index === 0 ? "The camera" : "Then the camera"} ${cameraMotion(move)}.`,
+  );
+}
+
+function shotHeading(shot: PlannedShot, opening: string): string {
+  if (shot.number === 1) {
+    return `[Shot 1] ${opening}`;
+  }
+  const framing = shotPhrase(shot.shotType) ?? "a new angle";
+  return `[Shot ${shot.number}] At ${timestamp(shot.startSec)}, the camera cuts to ${framing}.`;
+}
+
+export interface ShotsRequest {
+  context: SegmentContext;
+  naming: CharacterNaming;
+  /** Text right after "[Shot 1]": style, framing, setting and keyframe anchor. */
+  opening: string;
+}
+
+/** The shots of a Segment in H3 form, one string per shot. */
+export function describeShots({
+  context,
+  naming,
+  opening,
+}: ShotsRequest): string[] {
+  const writing: ShotWriting = { context, naming, speakers: new SpeakerIds() };
+  const shots = planShots(context).map((shot) =>
+    [
+      shotHeading(shot, opening),
+      ...(shot.number === 1
+        ? context.characters.map((character) =>
+            introduceCharacter(naming, character),
+          )
+        : []),
+      ...describeMotions(shot),
+      ...shot.dialogueLines.map((line) => describeLine(writing, line)),
+    ].join(" "),
+  );
+  if (context.dialogueLines.length === 0) {
+    shots[shots.length - 1] += " Nobody speaks.";
+  }
+  return shots;
+}
+
+export function shotOneFraming(context: SegmentContext): string {
+  const framing = shotPhrase(context.cameraMoves[0]?.shotType) ?? "the shot";
+  const setting = inSentence(context.sceneDescription);
+  return `${framing} frames ${setting || "the setting"}.`;
+}
+
+export function soundscape(context: SegmentContext): string {
+  const ambient = context.sounds
+    .filter((sound) => sound.kind === "ambient")
+    .map((sound) => asSentence(sound.description))
+    .filter(Boolean);
+  return ambient.length > 0
+    ? ambient.join(" ")
+    : "Quiet natural ambience of the setting continues throughout.";
+}
+
+export function backgroundMusic(context: SegmentContext): string {
+  const music = context.sounds
+    .filter((sound) => sound.kind === "music")
+    .map((sound) => asSentence(sound.description))
+    .filter(Boolean);
+  return music.length > 0 ? music.join(" ") : "N/A";
+}
