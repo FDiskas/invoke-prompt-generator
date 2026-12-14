@@ -119,10 +119,29 @@ export function describeShots({
   return shots;
 }
 
+/** The framing of [Shot 1]; the Scene description follows it as sentences of its own. */
 export function shotOneFraming(context: SegmentContext): string {
   const framing = shotPhrase(context.cameraMoves[0]?.shotType) ?? "the shot";
-  const setting = inSentence(context.sceneDescription);
-  return `${framing} frames ${setting || "the setting"}.`;
+  return `${framing} frames the scene.`;
+}
+
+/**
+ * What happens in the Scene, as the user wrote it. Only the Scene's first Segment carries it: a
+ * later Segment continues from the previous clip, and the same action there would start again.
+ */
+export function sceneAction(context: SegmentContext): string {
+  return context.scenePart.index === 0
+    ? asSentence(context.sceneDescription)
+    : "";
+}
+
+/** [Shot 1]'s opening sentences: framing, how the clip starts, then the Scene's action. */
+export function shotOneOpening(
+  framing: string,
+  anchor: string,
+  action: string,
+): string {
+  return [`${framing}${anchor}`, action].filter(Boolean).join(" ");
 }
 
 export function soundscape(context: SegmentContext): string {

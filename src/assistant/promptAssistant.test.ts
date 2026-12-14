@@ -34,6 +34,12 @@ describe("segmentsSystemPrompt", () => {
     );
   });
 
+  test("makes the Scene description the backbone of its Segments", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "The scene description (context.sceneDescription) is the backbone of its scene.",
+    );
+  });
+
   test("leaves out the Ref2VA guide in frame-chain mode", () => {
     expect(segmentsSystemPrompt(contexts)).not.toContain("retention_analysis");
   });

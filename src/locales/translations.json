@@ -300,7 +300,7 @@
     "en": "Scene {number}"
   },
   "sceneDescription": {
-    "en": "Description"
+    "en": "What happens"
   },
   "sceneDuration": {
     "en": "Duration (s)"
@@ -384,10 +384,10 @@
     "en": "Invoke connection (optional)"
   },
   "settingsInvokeConnected": {
-    "en": "Connected. {count} MiniMax H3 LoRA(s) found."
+    "en": "Connected. {models} MiniMax H3 model(s), {count} LoRA(s) found."
   },
   "settingsInvokeHint": {
-    "en": "Used only to list LoRAs and upload reference images. Invoke may need a CORS setting for this page."
+    "en": "Used to list models and LoRAs and to upload reference images. Invoke needs a CORS setting for this page (see README)."
   },
   "settingsInvokeTest": {
     "en": "Test connection"
@@ -510,7 +510,7 @@
     "en": "Same as film"
   },
   "styleFilmHint": {
-    "en": "Opens every Segment Prompt, so all Scenes keep the same look."
+    "en": "Opens the first shot of every Segment Prompt, so all Scenes keep the same look."
   },
   "styleSceneHint": {
     "en": "Replaces the film style in this Scene only. A different style can cause a visible jump at the cut."
@@ -538,5 +538,110 @@
   },
   "cameraSpeed": {
     "en": "Speed"
+  },
+  "filmMusic": {
+    "en": "Film music"
+  },
+  "filmMusicTrack": {
+    "en": "Music"
+  },
+  "filmMusicHint": {
+    "en": "Background music on the Film's own time. It plays across Scenes and goes into every Segment it covers."
+  },
+  "filmMusicDescription": {
+    "en": "Music (instruments, tempo, dynamics)"
+  },
+  "itemCopied": {
+    "en": "Copied. Select a Scene and press Ctrl+V to paste."
+  },
+  "duplicate": {
+    "en": "Duplicate (Ctrl+D)"
+  },
+  "settingsInvokeMainModel": {
+    "en": "MiniMax H3 model"
+  },
+  "settingsInvokeTurboLora": {
+    "en": "Turbo LoRA"
+  },
+  "settingsInvokeAutomatic": {
+    "en": "Automatic: {name}"
+  },
+  "settingsInvokePickInForm": {
+    "en": "Pick in the Invoke form"
+  },
+  "settingsInvokeNoMainModel": {
+    "en": "Pick the MiniMax H3 model here, or it stays empty in the Invoke form."
+  },
+  "turboLoraUses": {
+    "en": "Uses \"{name}\" from Invoke (change it in Settings)."
+  },
+  "turboLoraPickInSettings": {
+    "en": "Pick the Turbo LoRA in Settings, or it stays empty in the Invoke form."
+  },
+  "continuityTransformerUses": {
+    "en": "Uses the transformer \"{name}\" from Invoke (change it in Settings)."
+  },
+  "continuityTransformerMissing": {
+    "en": "Pick the single-file Ref2VA transformer in Settings. Without it, Invoke stops the run."
+  },
+  "settingsInvokeTextEncoder": {
+    "en": "Text encoder (single file)"
+  },
+  "settingsInvokeTextEncoderHint": {
+    "en": "A slim (components-only) H3 install has no text encoder. Pick a single-file Qwen3-VL encoder, for example the Comfy-Org int8 release."
+  },
+  "settingsInvokeModelFolder": {
+    "en": "From the H3 model folder"
+  },
+  "settingsInvokeFl2vaTransformer": {
+    "en": "FL2VA transformer (frame chain mode)"
+  },
+  "settingsInvokeFl2vaTransformerHint": {
+    "en": "A slim (components-only) H3 install has no transformer. Pick the single-file FL2VA transformer."
+  },
+  "settingsInvokeRef2vaTransformer": {
+    "en": "Ref2VA transformer (reference mode)"
+  },
+  "settingsInvokeRef2vaTransformerHint": {
+    "en": "Reference mode always needs a single-file Ref2VA transformer. An FL2VA transformer cannot use references."
+  },
+  "issueInvokeUnreachable": {
+    "en": "Invoke does not answer. The workflow is exported without models: pick them in the Invoke form."
+  },
+  "issueInvokeNoMainModel": {
+    "en": "No MiniMax H3 model is chosen. Pick it in Settings, or in the Invoke form."
+  },
+  "issueInvokeNoMainModelInstalled": {
+    "en": "Invoke has no MiniMax H3 model. Install one in the Invoke Model Manager."
+  },
+  "issueInvokeNoRef2vaTransformer": {
+    "en": "Reference mode needs a single-file Ref2VA transformer. Without it, Invoke uses the FL2VA transformer of the model folder and stops at the first reference. Pick it in Settings, or use frame chain."
+  },
+  "issueInvokeNoRef2vaTransformerInstalled": {
+    "en": "Invoke has no Ref2VA transformer, so reference mode cannot run. Install a single-file Ref2VA transformer in Invoke, or use frame chain."
+  },
+  "issueInvokeNoTurboLora": {
+    "en": "Turbo LoRA is on, but no Turbo LoRA is chosen. Pick it in Settings, or turn Turbo off."
+  },
+  "issueInvokeLoraMissing": {
+    "en": "Invoke no longer has the LoRA \"{name}\". Pick it again or remove it."
+  },
+  "fixUseFrameChain": {
+    "en": "Use frame chain"
+  },
+  "warningsCount": {
+    "en": {
+      "one": "{count} warning",
+      "other": "{count} warnings"
+    }
+  },
+  "exportDoneWithWarnings": {
+    "en": "Workflow exported with {count} warning(s). Check the Invoke form before you run it."
+  },
+  "fixOpenSettings": {
+    "en": "Open Settings"
+  },
+  "sceneDescriptionHint": {
+    "en": "The core of the scene: place, mood and action in time order. Every Segment Prompt of the scene is written from it. \"Write prompts with AI\" translates it, adds detail and splits the action over the scene's segments."
   }
 }

@@ -3,7 +3,9 @@ import {
   backgroundMusic,
   type CharacterNaming,
   describeShots,
+  sceneAction,
   shotOneFraming,
+  shotOneOpening,
   soundscape,
 } from "./shotText";
 import { capitalized, inSentence } from "./phrases";
@@ -50,16 +52,13 @@ function subjectDefinitions(
   context: SegmentContext,
   labels: ReferenceLabels,
 ): string[] {
-  const setting = inSentence(context.sceneDescription);
   return [
     ...labels.subjects.map(({ character, subject, picture }) => {
       const appearance = inSentence(character.appearance);
       return `${subject} is ${character.name} in ${picture}${appearance ? `, ${appearance}` : ""}.`;
     }),
     ...(labels.firstFrame
-      ? [
-          `${labels.firstFrame} is the first frame of [Shot 1]${setting ? `, showing ${setting}` : ""}.`,
-        ]
+      ? [`${labels.firstFrame} is the first frame of [Shot 1].`]
       : []),
     ...(labels.video === "continuation"
       ? [
@@ -85,19 +84,18 @@ function taskTypes(labels: ReferenceLabels): string {
 }
 
 function summary(context: SegmentContext, labels: ReferenceLabels): string {
-  const setting = inSentence(context.sceneDescription) || "the setting";
   const opening =
     labels.video === "continuation"
       ? "The target video continues the action of <Video 1>"
       : labels.firstFrame
         ? `The target video begins from ${labels.firstFrame}`
-        : "The target video is set";
+        : "The target video shows the scene";
   const subjects = labels.subjects.map(({ subject }) => subject);
   const cast =
     subjects.length === 0
       ? ""
       : ` ${subjects.join(", ")} ${subjects.length === 1 ? "appears" : "appear"} in it.`;
-  return `[${taskTypes(labels)}] ${opening} in ${setting}.${cast}`;
+  return `[${taskTypes(labels)}] ${opening}.${cast}`;
 }
 
 function retentionAnalysis(
@@ -154,7 +152,11 @@ export function buildReferencePrompt(
   context: SegmentContext,
   labels: ReferenceLabels,
 ): string {
-  const opening = `${capitalized(shotOneFraming(context))}${keyframeAnchor(labels)}`;
+  const opening = shotOneOpening(
+    capitalized(shotOneFraming(context)),
+    keyframeAnchor(labels),
+    sceneAction(context),
+  );
   const shots = describeShots({ context, naming: naming(labels), opening });
   const style = context.style
     ? [`The target video is in this style: ${context.style}.`]

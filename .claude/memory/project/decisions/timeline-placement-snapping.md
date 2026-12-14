@@ -2,7 +2,7 @@
 name: timeline-placement-snapping
 description: Timeline tracks - no overlap on camera/dialogue, sounds stack in lanes, one Dialogue row per Character; snap to edges then grid
 keywords: [timeline, snapping, overlap, camera, dialogue, sound, zoom, dnd-kit]
-source: user requests 2026-12-14 (snapping, no camera overlap, wheel zoom, use vertical space: Character rows + splitter)
+source: user requests 2026-12-14 (snapping, no camera overlap, wheel zoom, Character rows + splitter, Film music + duplicate)
 updated: 2026-12-14
 ---
 
@@ -13,6 +13,8 @@ updated: 2026-12-14
 - Dialogue is shown as one row per Character (plus an "Unknown speaker" row for orphan lines). Dropping a line on a row sets its speaker; dragging a line up or down changes its speaker. The no-overlap rule still covers the whole Scene, across all rows.
 - Overlapping Sounds stack in lanes (`stackInLanes`); the Sounds row is as tall as the most lanes in any Scene.
 - A splitter between Timeline and Segments panel sets the Timeline height (localStorage `editor.timelineHeight`); double-click fits to content.
+- Film music (`film.music`, `src/domain/filmMusic.ts`) is a Film-time row under all Scenes: items may overlap (stacked lanes), stay inside the Film, snap to Scene starts and other music edges. New Film music plays from the drop point to the Film end. `segmentContext` adds the overlapping part to each Segment as a music Sound.
+- Duplicate/copy/paste (`src/domain/itemCopies.ts`): Ctrl+D or the Inspector copy button puts a copy right after the original (nearest free gap on exclusive tracks); Ctrl+C / Ctrl+V pastes into the selected Scene at the same time from the Scene start; a pasted dialogue line brings its speaker into the Scene. The clipboard is in memory only.
 - Mouse wheel zooms the Timeline around the cursor; Shift+wheel scrolls.
 - Code: `src/domain/trackPlacement.ts`, `src/domain/timelineSnap.ts`, `src/domain/trackLanes.ts`, `src/components/editor/dropRules.ts`.
 

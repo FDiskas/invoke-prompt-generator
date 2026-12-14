@@ -14,15 +14,29 @@ import {
   type TrackItemRef,
   type TrackName,
 } from "@/domain/filmEdits";
+import {
+  addFilmMusic,
+  createFilmMusic,
+  filmMusicOf,
+  filmMusicSnapPoints,
+  moveFilmMusic,
+} from "@/domain/filmMusic";
 import type { Film } from "@/domain/schema";
-import { snapMoveStart, snapOptions, snapTime } from "@/domain/timelineSnap";
+import {
+  snapMoveStart,
+  snapOptions,
+  snapOptionsFor,
+  snapTime,
+} from "@/domain/timelineSnap";
 import type { Selection } from "@/state/appStore";
 
 export type DragPayload =
   | { kind: "newScene" }
   | { kind: "newItem"; track: TrackName }
   | { kind: "character"; characterId: string }
-  | { kind: "existingItem"; sceneId: string; track: TrackName; itemId: string };
+  | { kind: "existingItem"; sceneId: string; track: TrackName; itemId: string }
+  | { kind: "newFilmMusic" }
+  | { kind: "existingFilmMusic"; itemId: string };
 
 export type DropTarget =
   | {
@@ -33,6 +47,7 @@ export type DropTarget =
       speakerId?: string;
     }
   | { kind: "sceneCharacters"; sceneId: string }
+  | { kind: "filmMusic" }
   | { kind: "timelineEnd" };
 
 export interface DropPosition {
@@ -112,7 +127,37 @@ function dropNewItem(film: Film, placement: NewItemPlacement): DropResult {
 }
 
 function sceneIdOf(target: DropTarget): string | undefined {
-  return target.kind === "timelineEnd" ? undefined : target.sceneId;
+  return "sceneId" in target ? target.sceneId : undefined;
+}
+
+/** Film music goes only on the Music row; `atSec` there counts from the Film start. */
+function dropFilmMusic(
+  film: Film,
+  { payload, target, position }: Drop,
+): DropResult {
+  if (target.kind !== "filmMusic") {
+    return { film };
+  }
+  if (payload.kind === "existingFilmMusic") {
+    const startSec = snappedFilmMusicStart(film, payload.itemId, position);
+    return {
+      film:
+        startSec === undefined
+          ? film
+          : moveFilmMusic(film, payload.itemId, startSec),
+    };
+  }
+  const atSec = snapTime(
+    Math.max(0, position.atSec),
+    snapOptionsFor(filmMusicSnapPoints(film), position.pixelsPerSecond),
+  );
+  const added = addFilmMusic(film, createFilmMusic(film, atSec));
+  return added
+    ? {
+        film: added.film,
+        selection: { kind: "filmMusic", itemId: added.itemId },
+      }
+    : { film };
 }
 
 export interface Drop {
@@ -127,6 +172,9 @@ export function applyDrop(
   { payload, target, position }: Drop,
   newSceneTitle: string,
 ): DropResult {
+  if (payload.kind === "newFilmMusic" || payload.kind === "existingFilmMusic") {
+    return dropFilmMusic(film, { payload, target, position });
+  }
   const sceneId = sceneIdOf(target);
   const scene = film.scenes.find((candidate) => candidate.id === sceneId);
   const atSec = scene
@@ -203,5 +251,22 @@ export function snappedItemStart(
     item.startSec + position.deltaSec,
     item.endSec - item.startSec,
     snapOptions(scene, position.pixelsPerSecond, item.id),
+  );
+}
+
+/** Where dragged Film music would start after snapping, or undefined if it is gone. */
+export function snappedFilmMusicStart(
+  film: Film,
+  itemId: string,
+  position: Pick<DropPosition, "deltaSec" | "pixelsPerSecond">,
+): number | undefined {
+  const item = filmMusicOf(film).find((candidate) => candidate.id === itemId);
+  if (!item) {
+    return undefined;
+  }
+  return snapMoveStart(
+    item.startSec + position.deltaSec,
+    item.endSec - item.startSec,
+    snapOptionsFor(filmMusicSnapPoints(film, itemId), position.pixelsPerSecond),
   );
 }

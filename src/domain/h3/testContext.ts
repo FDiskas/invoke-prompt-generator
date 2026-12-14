@@ -12,6 +12,7 @@ export function segmentContext(
     segmentIndex: 0,
     sceneTitle: "Cafe",
     sceneDescription: "A small cafe at dawn",
+    scenePart: { index: 0, count: 1 },
     durationSec: 10,
     start: "text",
     continuityMode: "frameChain",

@@ -1,6 +1,7 @@
 import type { Film } from "@/domain/schema";
 import type { ValidationIssue } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
+import type { InvokeSetupIssue } from "@/invoke/invokeSetup";
 
 function sceneTitle(film: Film, sceneId: string): string {
   return film.scenes.find((scene) => scene.id === sceneId)?.title ?? "?";
@@ -41,5 +42,24 @@ export function validationMessage(film: Film, issue: ValidationIssue): string {
       });
     case "referenceModeNeedsReference":
       return t.issueReferenceModeNeedsReference;
+  }
+}
+
+export function invokeSetupMessage(issue: InvokeSetupIssue): string {
+  switch (issue.code) {
+    case "invokeUnreachable":
+      return t.issueInvokeUnreachable;
+    case "invokeNoMainModel":
+      return issue.available === 0
+        ? t.issueInvokeNoMainModelInstalled
+        : t.issueInvokeNoMainModel;
+    case "invokeNoRef2vaTransformer":
+      return issue.available === 0
+        ? t.issueInvokeNoRef2vaTransformerInstalled
+        : t.issueInvokeNoRef2vaTransformer;
+    case "invokeNoTurboLora":
+      return t.issueInvokeNoTurboLora;
+    case "invokeLoraMissing":
+      return withParams(t.issueInvokeLoraMissing, { name: issue.name });
   }
 }

@@ -1,6 +1,7 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  CopyIcon,
   DicesIcon,
   ScissorsIcon,
   Trash2Icon,
@@ -24,7 +25,6 @@ import {
   removeCharacter,
   removeCharacterFromScene,
   removeScene,
-  removeTrackItem,
   setDialogueSpeaker,
   setDialogueText,
   splitDialogueLine,
@@ -48,12 +48,23 @@ import {
   type Sound,
   type SoundKind,
 } from "@/domain/schema";
+import {
+  filmMusicOf,
+  moveFilmMusic,
+  resizeFilmMusic,
+  updateFilmMusic,
+} from "@/domain/filmMusic";
 import { hasAmplitudeAndSpeed } from "@/domain/h3/phrases";
+import type { ItemRef } from "@/domain/itemCopies";
+import { chooseModels } from "@/invoke/invokeModels";
+import { modelChoiceOf } from "@/services/workflowExport";
 import { MAX_DIALOGUE_SECONDS } from "@/domain/timing";
 import { totalSceneSeconds } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
+import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
 import { AssistButton, ImagePicker, LoraListEditor } from "./inspectorWidgets";
+import { useItemActions } from "./itemActions";
 import { StyleField } from "./StyleField";
 
 type EditFilm = (change: (film: Film) => Film) => void;
@@ -91,6 +102,25 @@ function DeleteButton({ onDelete }: { onDelete: () => void }) {
   );
 }
 
+/** Duplicate and delete buttons for the selected Timeline item. */
+function ItemActions({ item }: { item: ItemRef }) {
+  const actions = useItemActions();
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={() => actions.duplicate(item)}
+        aria-label={t.duplicate}
+        title={t.duplicate}
+      >
+        <CopyIcon />
+      </Button>
+      <DeleteButton onDelete={() => actions.remove(item)} />
+    </>
+  );
+}
+
 function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
   const set = (change: Partial<Film>) =>
     editFilm((current) => ({ ...current, ...change }));
@@ -105,6 +135,16 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
     { value: "reference", label: t.continuityReference },
   ];
   const scenesSec = totalSceneSeconds(film);
+  const settings = useAppStore((state) => state.settings);
+  const invokeModels = useAppStore((state) => state.invokeModels);
+  const { turboLora, transformer } = chooseModels(
+    invokeModels,
+    modelChoiceOf(settings),
+    film.continuityMode,
+  );
+  const turboLoraHint = turboLora
+    ? withParams(t.turboLoraUses, { name: turboLora.name })
+    : t.turboLoraPickInSettings;
 
   return (
     <Panel title={t.filmSettings}>
@@ -160,6 +200,20 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
           ? t.continuityReferenceHint
           : t.continuityFrameChainHint}
       </p>
+      {(transformer || film.continuityMode === "reference") && (
+        <p
+          className={cn(
+            "text-xs",
+            transformer ? "text-muted-foreground" : "text-destructive",
+          )}
+        >
+          {transformer
+            ? withParams(t.continuityTransformerUses, {
+                name: transformer.name,
+              })
+            : t.continuityTransformerMissing}
+        </p>
+      )}
       <div className="flex items-end gap-2">
         <div className="flex-1">
           <NumberField
@@ -183,6 +237,7 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
         label={t.turboLora}
         checked={film.useTurboLora}
         onChange={(useTurboLora) => set({ useTurboLora })}
+        hint={film.useTurboLora ? turboLoraHint : undefined}
       />
       <LoraListEditor
         label={t.filmLoras}
@@ -259,6 +314,7 @@ function SceneInspector({
         label={t.sceneDescription}
         value={scene.description}
         rows={4}
+        hint={t.sceneDescriptionHint}
         onChange={(description) => set({ description })}
         action={
           <AssistButton
@@ -461,12 +517,8 @@ function DialogueInspector({
     <Panel
       title={t.dialogueLine}
       actions={
-        <DeleteButton
-          onDelete={() =>
-            editFilm((current) =>
-              removeTrackItem(current, sceneId, "dialogueLines", item.id),
-            )
-          }
+        <ItemActions
+          item={{ track: "dialogueLines", sceneId, itemId: item.id }}
         />
       }
     >
@@ -566,13 +618,7 @@ function SoundInspector({
     <Panel
       title={t.sound}
       actions={
-        <DeleteButton
-          onDelete={() =>
-            editFilm((current) =>
-              removeTrackItem(current, sceneId, "sounds", item.id),
-            )
-          }
-        />
+        <ItemActions item={{ track: "sounds", sceneId, itemId: item.id }} />
       }
     >
       <ChoiceField
@@ -616,12 +662,8 @@ function CameraInspector({
     <Panel
       title={t.cameraMove}
       actions={
-        <DeleteButton
-          onDelete={() =>
-            editFilm((current) =>
-              removeTrackItem(current, sceneId, "cameraMoves", item.id),
-            )
-          }
+        <ItemActions
+          item={{ track: "cameraMoves", sceneId, itemId: item.id }}
         />
       }
     >
@@ -663,13 +705,66 @@ function CameraInspector({
   );
 }
 
+function FilmMusicInspector({
+  film,
+  itemId,
+  editFilm,
+}: {
+  film: Film;
+  itemId: string;
+  editFilm: EditFilm;
+}) {
+  const item = filmMusicOf(film).find((music) => music.id === itemId);
+  if (!item) {
+    return null;
+  }
+  const setDescription = (description: string) =>
+    editFilm((current) => updateFilmMusic(current, itemId, { description }));
+  return (
+    <Panel
+      title={t.filmMusic}
+      actions={<ItemActions item={{ track: "filmMusic", itemId }} />}
+    >
+      <p className="text-xs text-muted-foreground">{t.filmMusicHint}</p>
+      <TextAreaField
+        label={t.filmMusicDescription}
+        value={item.description}
+        onChange={setDescription}
+        action={
+          <AssistButton
+            kind="sound"
+            text={item.description}
+            onResult={setDescription}
+          />
+        }
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label={t.start}
+          value={item.startSec}
+          onChange={(startSec) =>
+            editFilm((current) => moveFilmMusic(current, itemId, startSec))
+          }
+        />
+        <NumberField
+          label={t.end}
+          value={item.endSec}
+          onChange={(endSec) =>
+            editFilm((current) => resizeFilmMusic(current, itemId, endSec))
+          }
+        />
+      </div>
+    </Panel>
+  );
+}
+
 function TrackItemInspector({
   film,
   selection,
   editFilm,
 }: {
   film: Film;
-  selection: Extract<Selection, { itemId: string }>;
+  selection: Extract<Selection, { sceneId: string; itemId: string }>;
   editFilm: EditFilm;
 }) {
   const scene = film.scenes.find(
@@ -743,6 +838,14 @@ function SelectedPanel({
         <CharacterInspector
           film={film}
           characterId={selection.characterId}
+          editFilm={editFilm}
+        />
+      );
+    case "filmMusic":
+      return (
+        <FilmMusicInspector
+          film={film}
+          itemId={selection.itemId}
           editFilm={editFilm}
         />
       );

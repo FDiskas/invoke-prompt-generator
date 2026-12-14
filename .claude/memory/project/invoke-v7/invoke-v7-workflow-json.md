@@ -18,5 +18,6 @@ Legacy zod schema requires literal `"4.0.0"`; new UI download writes `"3.0.0"` b
 ### How to apply
 - Copy node `data.version` values from `invokeai/app/invocations/` or `default_workflows/*.json` at v7.0.0; wrong versions fail import.
 - Reference file: `default_workflows/Text to Video - MiniMax H3.json`.
+- `WorkflowGraph.addNode` puts a node without `cell` at (0, 0). Give every node a cell, or nodes stack on the model loader and users think they are missing.
 
 Related: [[invoke-v7-video-nodes]]

@@ -1,3 +1,4 @@
+import { filmMusicInClip } from "./filmMusic";
 import { sceneStyle } from "./filmStyle";
 import type {
   CameraAmplitude,
@@ -8,7 +9,7 @@ import type {
   Scene,
   SoundKind,
 } from "./schema";
-import type { Segment, SegmentItem } from "./segmentation";
+import type { ScenePart, Segment, SegmentItem } from "./segmentation";
 import { framesToSeconds } from "./timing";
 
 /** Everything a Segment Prompt is written from, in plain values. */
@@ -17,7 +18,9 @@ export interface SegmentContext {
   /** Present only when the Scene has a Style, so Segments without one keep their fingerprint. */
   style?: string;
   sceneTitle: string;
+  /** What happens in the whole Scene: the backbone of every Segment Prompt of the Scene. */
   sceneDescription: string;
+  scenePart: ScenePart;
   durationSec: number;
   start: Segment["start"];
   continuityMode: ContinuityMode;
@@ -94,6 +97,7 @@ export function buildSegmentContext(
     ...(style ? { style } : {}),
     sceneTitle: scene.title,
     sceneDescription: scene.description,
+    scenePart: segment.scenePart,
     durationSec: roundSeconds(
       framesToSeconds(segment.frameCount + segment.headOverlapFrames),
     ),
@@ -124,11 +128,29 @@ export function buildSegmentContext(
       text: clipped.item.text,
       voiceover: clipped.item.voiceover ?? false,
     })),
-    sounds: segment.sounds.map((clipped) => ({
-      ...timing(clipped),
-      description: clipped.item.description,
-      kind: clipped.item.kind ?? "ambient",
-    })),
+    sounds: [
+      ...segment.sounds.map((clipped) => ({
+        ...timing(clipped),
+        description: clipped.item.description,
+        kind: clipped.item.kind ?? "ambient",
+      })),
+      ...filmMusicInClip(film, clipSeconds(segment)).map((music) => ({
+        fromSec: roundSeconds(music.fromSec),
+        toSec: roundSeconds(music.toSec),
+        description: music.description,
+        kind: "music" as const,
+      })),
+    ],
+  };
+}
+
+/** Film time the generated clip covers, including the overlap with the previous clip. */
+function clipSeconds(segment: Segment): { startSec: number; endSec: number } {
+  return {
+    startSec: framesToSeconds(
+      segment.filmStartFrame - segment.headOverlapFrames,
+    ),
+    endSec: framesToSeconds(segment.filmStartFrame + segment.frameCount),
   };
 }
 

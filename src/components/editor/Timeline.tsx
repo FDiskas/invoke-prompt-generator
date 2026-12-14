@@ -19,12 +19,23 @@ import type {
   Character,
   DialogueLine,
   Film,
+  FilmMusic,
   Scene,
   Sound,
 } from "@/domain/schema";
 import type { Segment } from "@/domain/segmentation";
 import { FPS, secondsToFrames } from "@/domain/timing";
-import { gridSecondsFor, snapOptions, snapTime } from "@/domain/timelineSnap";
+import {
+  filmMusicOf,
+  filmMusicSnapPoints,
+  resizeFilmMusic,
+} from "@/domain/filmMusic";
+import {
+  gridSecondsFor,
+  snapOptions,
+  snapOptionsFor,
+  snapTime,
+} from "@/domain/timelineSnap";
 import {
   type DialogueLane,
   dialogueLanes,
@@ -141,6 +152,72 @@ function rowOf(lane: number, laneHeightPx: number): ItemRow {
   };
 }
 
+interface TimelineBlockProps {
+  draggable: { id: string; payload: DragPayload };
+  placement: {
+    startSec: number;
+    endSec: number;
+    pixelsPerSecond: number;
+    row: ItemRow;
+  };
+  look: { icon: ReactNode; colors: string; label: string; title: string };
+  selected: boolean;
+  onSelect: () => void;
+  onResize: (endSec: number) => void;
+}
+
+/** One draggable item on the Timeline, with a resize handle at its end. */
+function TimelineBlock({
+  draggable,
+  placement,
+  look,
+  selected,
+  onSelect,
+  onResize,
+}: TimelineBlockProps) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({ id: draggable.id, data: draggable.payload });
+  const { startSec, endSec, pixelsPerSecond, row } = placement;
+  const seconds = `${startSec.toFixed(1)}–${endSec.toFixed(1)} s`;
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      onClick={onSelect}
+      style={{
+        left: startSec * pixelsPerSecond,
+        width: Math.max(10, (endSec - startSec) * pixelsPerSecond),
+        top: row.topPx,
+        height: row.heightPx,
+        transform: transform
+          ? `translate(${transform.x}px, ${transform.y}px)`
+          : undefined,
+      }}
+      className={cn(
+        "group absolute flex cursor-grab items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-2 text-xs shadow-xs select-none active:cursor-grabbing",
+        look.colors,
+        selected && "ring-2 ring-ring ring-offset-1 ring-offset-background",
+        isDragging && "z-10 opacity-80 shadow-lg",
+      )}
+      title={`${look.title}\n${seconds}`}
+    >
+      <span className="shrink-0 opacity-70">{look.icon}</span>
+      <span className="truncate font-medium">{look.label}</span>
+      <div
+        className="absolute top-0 right-0 bottom-0 w-2 cursor-ew-resize opacity-0 transition-opacity group-hover:opacity-100 hover:bg-foreground/20"
+        onPointerDown={(event) =>
+          startPointerResize(event, endSec, {
+            pixelsPerUnit: pixelsPerSecond,
+            onResize,
+          })
+        }
+      />
+    </div>
+  );
+}
+
 interface TrackItemProps {
   scene: Scene;
   track: TrackName;
@@ -156,82 +233,139 @@ function TrackItem({
   pixelsPerSecond,
   row,
 }: TrackItemProps) {
-  const style = trackStyle(track);
   const film = useAppStore((state) => state.film);
   const selection = useAppStore((state) => state.selection);
   const select = useAppStore((state) => state.select);
   const editFilm = useAppStore((state) => state.editFilm);
-  const payload: DragPayload = {
-    kind: "existingItem",
-    sceneId: scene.id,
-    track,
-    itemId: item.id,
-  };
-  const { attributes, listeners, setNodeRef, transform, isDragging } =
-    useDraggable({
-      id: `item-${item.id}`,
-      data: payload,
-    });
   if (!film) {
     return null;
   }
   const label = itemLabel(film, track, item);
-  const shownLabel =
-    track === "dialogueLines" ? (item as DialogueLine).text || "…" : label;
-  const seconds = `${item.startSec.toFixed(1)}–${item.endSec.toFixed(1)} s`;
+  const ref = { sceneId: scene.id, track, itemId: item.id };
 
   return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      onClick={() =>
-        select({ kind: track, sceneId: scene.id, itemId: item.id })
-      }
-      style={{
-        left: item.startSec * pixelsPerSecond,
-        width: Math.max(10, (item.endSec - item.startSec) * pixelsPerSecond),
-        top: row.topPx,
-        height: row.heightPx,
-        transform: transform
-          ? `translate(${transform.x}px, ${transform.y}px)`
-          : undefined,
+    <TimelineBlock
+      draggable={{
+        id: `item-${item.id}`,
+        payload: { kind: "existingItem", ...ref },
       }}
-      className={cn(
-        "group absolute flex cursor-grab items-center gap-1.5 overflow-hidden rounded-md border border-l-4 px-2 text-xs shadow-xs select-none active:cursor-grabbing",
-        style.item,
-        isSelected(selection, track, item.id) &&
-          "ring-2 ring-ring ring-offset-1 ring-offset-background",
-        isDragging && "z-10 opacity-80 shadow-lg",
-      )}
-      title={`${label}\n${seconds}`}
-    >
-      <span className="shrink-0 opacity-70">{itemIcon(track, item)}</span>
-      <span className="truncate font-medium">{shownLabel}</span>
+      placement={{ ...item, pixelsPerSecond, row }}
+      look={{
+        icon: itemIcon(track, item),
+        colors: trackStyle(track).item,
+        label:
+          track === "dialogueLines"
+            ? (item as DialogueLine).text || "…"
+            : label,
+        title: label,
+      }}
+      selected={isSelected(selection, track, item.id)}
+      onSelect={() => select({ kind: track, ...ref })}
+      onResize={(endSec) =>
+        editFilm((current) => {
+          const currentScene =
+            current.scenes.find((candidate) => candidate.id === scene.id) ??
+            scene;
+          const snapped = snapTime(
+            endSec,
+            snapOptions(currentScene, pixelsPerSecond, item.id),
+          );
+          return resizeTrackItem(current, ref, snapped);
+        })
+      }
+    />
+  );
+}
+
+const FILM_MUSIC_COLORS =
+  "border-violet-500 bg-violet-500/15 text-violet-950 dark:text-violet-100";
+
+function FilmMusicItem({
+  item,
+  pixelsPerSecond,
+  row,
+}: {
+  item: FilmMusic;
+  pixelsPerSecond: number;
+  row: ItemRow;
+}) {
+  const selection = useAppStore((state) => state.selection);
+  const select = useAppStore((state) => state.select);
+  const editFilm = useAppStore((state) => state.editFilm);
+  const label = item.description || t.filmMusic;
+
+  return (
+    <TimelineBlock
+      draggable={{
+        id: `film-music-${item.id}`,
+        payload: { kind: "existingFilmMusic", itemId: item.id },
+      }}
+      placement={{ ...item, pixelsPerSecond, row }}
+      look={{
+        icon: <MusicIcon className="size-3.5" />,
+        colors: FILM_MUSIC_COLORS,
+        label,
+        title: label,
+      }}
+      selected={selection.kind === "filmMusic" && selection.itemId === item.id}
+      onSelect={() => select({ kind: "filmMusic", itemId: item.id })}
+      onResize={(endSec) =>
+        editFilm((current) =>
+          resizeFilmMusic(
+            current,
+            item.id,
+            snapTime(
+              endSec,
+              snapOptionsFor(
+                filmMusicSnapPoints(current, item.id),
+                pixelsPerSecond,
+              ),
+            ),
+          ),
+        )
+      }
+    />
+  );
+}
+
+/** Film music under all Scenes, on the Film's own time. */
+function FilmMusicRow({
+  film,
+  totalSec,
+  pixelsPerSecond,
+}: {
+  film: Film;
+  totalSec: number;
+  pixelsPerSecond: number;
+}) {
+  const music = filmMusicOf(film);
+  const lanes = stackInLanes(music);
+  const heightPx = Math.max(1, lanes.laneCount) * LANE_PX;
+  return (
+    <div className="flex">
       <div
-        className="absolute top-0 right-0 bottom-0 w-2 cursor-ew-resize opacity-0 transition-opacity group-hover:opacity-100 hover:bg-foreground/20"
-        onPointerDown={(event) =>
-          startPointerResize(event, item.endSec, {
-            pixelsPerUnit: pixelsPerSecond,
-            onResize: (endSec) =>
-              editFilm((current) => {
-                const currentScene =
-                  current.scenes.find(
-                    (candidate) => candidate.id === scene.id,
-                  ) ?? scene;
-                const snapped = snapTime(
-                  endSec,
-                  snapOptions(currentScene, pixelsPerSecond, item.id),
-                );
-                return resizeTrackItem(
-                  current,
-                  { sceneId: scene.id, track, itemId: item.id },
-                  snapped,
-                );
-              }),
-          })
-        }
-      />
+        className="sticky left-0 z-20 flex shrink-0 items-start gap-2 border-r border-b bg-background px-3 pt-3.5 text-xs font-medium text-muted-foreground"
+        style={{ width: LABEL_WIDTH_PX, height: heightPx + 1 }}
+        title={t.filmMusicHint}
+      >
+        <MusicIcon className="size-3.5" /> {t.filmMusicTrack}
+      </div>
+      <DropZone
+        id="film-music"
+        target={{ kind: "filmMusic" }}
+        className="relative border-b bg-violet-500/5"
+      >
+        <div style={{ height: heightPx, width: totalSec * pixelsPerSecond }}>
+          {music.map((item) => (
+            <FilmMusicItem
+              key={item.id}
+              item={item}
+              pixelsPerSecond={pixelsPerSecond}
+              row={rowOf(lanes.laneOf.get(item.id) ?? 0, LANE_PX)}
+            />
+          ))}
+        </div>
+      </DropZone>
     </div>
   );
 }
@@ -685,6 +819,13 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
             {film.scenes.length === 0 ? t.timelineEmpty : t.timelineDropScene}
           </DropZone>
         </div>
+        {film.scenes.length > 0 && (
+          <FilmMusicRow
+            film={film}
+            totalSec={totalSec}
+            pixelsPerSecond={pixelsPerSecond}
+          />
+        )}
       </div>
     </div>
   );

@@ -93,6 +93,7 @@ interface TextAreaFieldProps {
   onChange: (value: string) => void;
   rows?: number;
   action?: ReactNode;
+  hint?: string;
 }
 
 export function TextAreaField({
@@ -101,9 +102,10 @@ export function TextAreaField({
   onChange,
   rows = 3,
   action,
+  hint,
 }: TextAreaFieldProps) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       <Textarea
         rows={rows}
         value={value}

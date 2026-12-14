@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { createLora } from "@/domain/factories";
+import { createCharacter, createLora } from "@/domain/factories";
 import type { Film } from "@/domain/schema";
 import { resolveSegments } from "@/domain/segmentPrompts";
 import { filmWithScenes, updateScene, withCharacter } from "@/domain/testFilm";
 import { buildFilmWorkflow, type WorkflowAssets } from "./workflowBuilder";
 import type { WorkflowJson } from "./workflowGraph";
 
-const NO_INVOKE: WorkflowAssets = { invokeImageName: () => undefined };
+const NO_INVOKE: WorkflowAssets = {
+  invokeImageName: () => undefined,
+  models: {},
+};
 const LORA_MODEL = {
   key: "k1",
   hash: "h1",
@@ -123,7 +126,7 @@ describe("buildFilmWorkflow", () => {
   test("an uploaded start image is filled in", () => {
     const film = updateScene(filmWithScenes([5]), 0, { startImageId: "img" });
     const [image] = nodesOfType(
-      build(film, { invokeImageName: () => "invoke.png" }),
+      build(film, { invokeImageName: () => "invoke.png", models: {} }),
       "image",
     );
     expect(image?.data.inputs.image?.value).toEqual({
@@ -184,5 +187,114 @@ describe("buildFilmWorkflow", () => {
     expect(
       nodesOfType(build(film), "minimax_h3_reference_conditioning"),
     ).toHaveLength(segments);
+  });
+
+  test("a chosen main model is filled into the model loader", () => {
+    const main = { ...LORA_MODEL, key: "h3", name: "MiniMax H3", type: "main" };
+    const [loader] = nodesOfType(
+      build(filmWithScenes([5]), { ...NO_INVOKE, models: { main } }),
+      "minimax_h3_model_loader",
+    );
+    expect(loader?.data.inputs.model?.value).toEqual(main);
+  });
+
+  test("every image node has a place of its own on the canvas", () => {
+    const character = { ...createCharacter("Ana"), referenceImageId: "face" };
+    const film = {
+      ...filmWithScenes([5, 5]),
+      continuityMode: "reference" as const,
+      characters: [character],
+    };
+    film.scenes = film.scenes.map((scene, index) => ({
+      ...scene,
+      startImageId: `scene-${index}`,
+      characterIds: [character.id],
+    }));
+    const workflow = build(film);
+    const place = (node: { position: { x: number; y: number } }) =>
+      `${node.position.x},${node.position.y}`;
+    const imagePlaces = nodesOfType(workflow, "image").map(place);
+    const otherPlaces = workflow.nodes
+      .filter((node) => node.data.type !== "image")
+      .map(place);
+    expect(imagePlaces).toHaveLength(3);
+    expect(new Set(imagePlaces).size).toBe(3);
+    expect(imagePlaces.some((at) => otherPlaces.includes(at))).toBe(false);
+  });
+
+  test("a chosen text encoder is filled into the model loader", () => {
+    const textEncoder = {
+      ...LORA_MODEL,
+      key: "qwen3vl-int8",
+      type: "qwen3_vl_encoder",
+    };
+    const [loader] = nodesOfType(
+      build(filmWithScenes([5]), { ...NO_INVOKE, models: { textEncoder } }),
+      "minimax_h3_model_loader",
+    );
+    expect(loader?.data.inputs.text_encoder_model?.value).toEqual(textEncoder);
+  });
+
+  test("without a chosen text encoder the loader field stays empty", () => {
+    const [loader] = nodesOfType(
+      build(filmWithScenes([5])),
+      "minimax_h3_model_loader",
+    );
+    expect(loader?.data.inputs.text_encoder_model?.value).toBeNull();
+  });
+
+  test("a chosen Turbo LoRA is filled in and not asked for in the form", () => {
+    const film = { ...filmWithScenes([5]), useTurboLora: true };
+    const workflow = build(film, {
+      ...NO_INVOKE,
+      models: { turboLora: { ...LORA_MODEL, key: "turbo" } },
+    });
+    expect(
+      workflow.exposedFields.some((field) => field.fieldName === "lora"),
+    ).toBe(false);
+  });
+
+  test("the steps field is labelled Steps in the form", () => {
+    const [steps] = nodesOfType(build(filmWithScenes([5])), "integer").filter(
+      (node) => node.data.label === "Steps",
+    );
+    expect(steps?.data.inputs.value?.label).toBe("Steps");
+  });
+
+  test("a LoRA picked as both Turbo and Film LoRA is applied once", () => {
+    const film = {
+      ...filmWithScenes([5]),
+      useTurboLora: true,
+      loras: [{ ...createLora("style"), invokeModel: LORA_MODEL }],
+    };
+    const workflow = build(film, {
+      ...NO_INVOKE,
+      models: { turboLora: LORA_MODEL },
+    });
+    expect(nodesOfType(workflow, "minimax_h3_lora_loader")).toHaveLength(1);
+  });
+
+  test("a Character LoRA that the Film already has is applied once", () => {
+    const base = withCharacter(
+      {
+        ...filmWithScenes([5]),
+        useTurboLora: false,
+        loras: [{ ...createLora("style"), invokeModel: LORA_MODEL }],
+      },
+      "Jonas",
+    );
+    const jonas = base.characters[0];
+    const film = updateScene(
+      {
+        ...base,
+        characters: base.characters.map((character) => ({
+          ...character,
+          loras: [{ ...createLora("style"), invokeModel: LORA_MODEL }],
+        })),
+      },
+      0,
+      { characterIds: [jonas?.id ?? ""] },
+    );
+    expect(nodesOfType(build(film), "minimax_h3_lora_loader")).toHaveLength(1);
   });
 });

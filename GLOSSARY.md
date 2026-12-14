@@ -9,7 +9,7 @@ One catalog entry: a complete video with a target duration, a Quality Level and 
 _Avoid_: Movie, project, video
 
 **Scene**:
-A continuous part of a Film with its own place, Characters and Camera Moves, built by the user on the Timeline.
+A continuous part of a Film with its own place, Characters and Camera Moves, built by the user on the Timeline. Its description says what happens in it and is the backbone of all its Segment Prompts.
 _Avoid_: Shot, clip, sequence
 
 **Segment**:
@@ -37,6 +37,10 @@ _Avoid_: Speech, line, subtitle
 **Sound**:
 A described sound over a time range of the Timeline: ambient (heard in the scene) or background music (heard only by the audience). Sounds may overlap.
 _Avoid_: Audio, track, SFX
+
+**Film Music**:
+Background music placed on the Film's own time instead of inside one Scene, so the same music can play across several Scenes. Every Segment it covers hears the same music.
+_Avoid_: Soundtrack, global sound, music bed
 
 **Camera Move**:
 A shot type (wide, medium, close-up) plus a movement (static, push in, pan, truck, tilt, arc, …) with an amplitude and a speed, over a time range; one camera only, so Camera Moves never overlap. A new shot type is a cut; a new movement with the same shot type is not.
@@ -79,7 +83,7 @@ An optional Gemini or OpenAI model, chosen by the user, that expands description
 _Avoid_: AI, helper, copilot
 
 **Segment Prompt**:
-The final text given to MiniMax H3 for one Segment, in the H3 prompt format, including its Characters, Camera Moves, Sounds and Dialogue Lines.
+The final text given to MiniMax H3 for one Segment, in the H3 prompt format, written from its Scene's description and including its Characters, Camera Moves, Sounds and Dialogue Lines. When a Scene has several Segments, its action is split over them in time order and never repeated.
 _Avoid_: Prompt, description
 
 **Stale Segment Prompt**:

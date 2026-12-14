@@ -101,6 +101,11 @@ export const soundSchema = timedItemSchema.extend({
   kind: z.enum(SOUND_KINDS).optional(),
 });
 
+/** Background music on the Film's own time, so one piece can play across Scenes. */
+export const filmMusicSchema = timedItemSchema.extend({
+  description: z.string(),
+});
+
 export const cameraMoveSchema = timedItemSchema.extend({
   shotType: z.enum(SHOT_TYPES),
   movement: z.preprocess(
@@ -151,6 +156,8 @@ export const filmSchema = z.object({
   loras: z.array(loraSchema),
   characters: z.array(characterSchema),
   scenes: z.array(sceneSchema),
+  /** Background music in Film seconds; undefined in Films saved before it existed. */
+  music: z.array(filmMusicSchema).optional(),
   segmentPrompts: z.array(segmentPromptSchema),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -170,6 +177,7 @@ export type Character = z.infer<typeof characterSchema>;
 export type TimedItem = z.infer<typeof timedItemSchema>;
 export type DialogueLine = z.infer<typeof dialogueLineSchema>;
 export type Sound = z.infer<typeof soundSchema>;
+export type FilmMusic = z.infer<typeof filmMusicSchema>;
 export type CameraMove = z.infer<typeof cameraMoveSchema>;
 export type Scene = z.infer<typeof sceneSchema>;
 export type SegmentPrompt = z.infer<typeof segmentPromptSchema>;

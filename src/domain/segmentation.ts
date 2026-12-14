@@ -17,6 +17,12 @@ const MIN_PREFERRED_SEGMENT_FRAMES = 24;
 
 export type SegmentStart = "text" | "sceneImage" | "previousSegment";
 
+/** Which part of its Scene a Segment is: `index` counts from 0, `count` is the Scene's Segment count. */
+export interface ScenePart {
+  index: number;
+  count: number;
+}
+
 /** A Timeline item clipped to one Segment, with frames counted from the Segment's own start. */
 export interface SegmentItem<T extends TimedItem> {
   item: T;
@@ -37,6 +43,7 @@ export interface Segment {
   /** Frame count H3 renders, on the 17n+5 grid; the clip is trimmed down to `frameCount + headOverlapFrames`. */
   generatedFrames: number;
   start: SegmentStart;
+  scenePart: ScenePart;
   characterIds: string[];
   dialogueLines: SegmentItem<DialogueLine>[];
   sounds: SegmentItem<Sound>[];
@@ -53,7 +60,8 @@ export function deriveSegments(film: Film): Segment[] {
   let filmCursor = 0;
   film.scenes.forEach((scene, sceneIndex) => {
     const sceneFrames = secondsToFrames(scene.durationSec);
-    findSegmentBoundaries(scene).forEach((span, spanIndex) => {
+    const spans = findSegmentBoundaries(scene);
+    spans.forEach((span, spanIndex) => {
       const index = segments.length;
       const headOverlapFrames = index === 0 ? 0 : CROSSFADE_FRAMES;
       const frameCount = span.endFrame - span.startFrame;
@@ -66,6 +74,7 @@ export function deriveSegments(film: Film): Segment[] {
         headOverlapFrames,
         generatedFrames: snapUpToFrameGrid(frameCount + headOverlapFrames),
         start: segmentStart(scene, index, spanIndex),
+        scenePart: { index: spanIndex, count: spans.length },
         characterIds: [...scene.characterIds],
         dialogueLines: clipItems(scene.dialogueLines, span),
         sounds: clipItems(scene.sounds, span),

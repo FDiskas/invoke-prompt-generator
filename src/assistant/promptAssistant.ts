@@ -24,9 +24,10 @@ For each segment, rewrite the draft into a richer H3 prompt that follows the gui
 - Keep the draft's format. A base draft keeps its instruction line (when it has one) and the fields integrated_multimodal_description, overall_soundscape and non_diegetic_music. A full-reference draft keeps its six sections and uses every reference label exactly as the draft defines it; do not add labels.
 - Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
 - Keep the style word for word: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
+- The scene description (context.sceneDescription) is the backbone of its scene. Every action, mood and detail it states must appear in the prompts of that scene, in its order, in English. When the scene has several segments (context.scenePart.count > 1), split its action over them by time: part 0 starts it, each later part continues from where the previous part ended and does not repeat it. Add detail around it; never drop or contradict it.
 - Add concrete detail about composition, appearance, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration.
 - Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A segment that starts from the previous one continues its action without restarting it.
-- Never invent dialogue, characters or plot events. If a draft says nobody speaks, nobody speaks.
+- Never invent dialogue, characters or plot events beyond the scene description. If a draft says nobody speaks, nobody speaks.
 Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.`;
 
 /** System prompt for writing Segment Prompts: the rules plus the H3 guides the drafts need. */

@@ -140,7 +140,7 @@ export function LoraListEditor({
   loras,
   onChange,
 }: LoraListEditorProps) {
-  const invokeLoras = useAppStore((state) => state.invokeLoras);
+  const invokeLoras = useAppStore((state) => state.invokeModels.loras);
   const update = (loraId: string, change: Partial<Lora>) =>
     onChange(
       loras.map((lora) => (lora.id === loraId ? { ...lora, ...change } : lora)),

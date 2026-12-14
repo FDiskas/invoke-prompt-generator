@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChoiceField, TextField } from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +18,7 @@ import {
 import { translate as t, withParams } from "@/i18n/translate";
 import { invokeClientFor } from "@/services/workflowExport";
 import { useAppStore } from "@/state/appStore";
+import { InvokeModelFields } from "./InvokeModelFields";
 import type { AssistantProvider } from "@/storage/database";
 
 interface ModelPickerProps {
@@ -80,19 +81,29 @@ interface SettingsDialogProps {
 export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
+  const loadInvokeModels = useAppStore((state) => state.loadInvokeModels);
   const [invokeStatus, setInvokeStatus] = useState("");
 
+  useEffect(() => {
+    if (open && settings.invokeUrl) {
+      loadInvokeModels().catch(() => undefined);
+    }
+  }, [open, settings.invokeUrl, loadInvokeModels]);
+
   async function testInvoke() {
-    const client = invokeClientFor(settings);
-    if (!client) {
+    if (!invokeClientFor(settings)) {
       setInvokeStatus(t.settingsInvokeUrlMissing);
       return;
     }
     setInvokeStatus(t.loading);
     try {
-      const loras = await client.listMiniMaxLoras();
+      await loadInvokeModels();
+      const { mainModels, loras } = useAppStore.getState().invokeModels;
       setInvokeStatus(
-        withParams(t.settingsInvokeConnected, { count: loras.length }),
+        withParams(t.settingsInvokeConnected, {
+          models: mainModels.length,
+          count: loras.length,
+        }),
       );
     } catch (error) {
       setInvokeStatus(String(error));
@@ -182,6 +193,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               {invokeStatus}
             </span>
           </div>
+          <InvokeModelFields />
         </section>
         <DialogFooter>
           <Button onClick={() => onOpenChange(false)}>{t.done}</Button>

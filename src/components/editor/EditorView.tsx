@@ -9,7 +9,6 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import {
-  AlertTriangleIcon,
   ArrowLeftIcon,
   DownloadIcon,
   SettingsIcon,
@@ -20,12 +19,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { IconButton } from "@/components/feedback/IconButton";
 import { ThemeToggle } from "@/components/feedback/ThemeToggle";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
-import { removeTrackItem } from "@/domain/filmEdits";
+import { filmMusicOf } from "@/domain/filmMusic";
+import { type CopiedItem, copyItem } from "@/domain/itemCopies";
 import type { Film } from "@/domain/schema";
 import { resolveSegments } from "@/domain/segmentPrompts";
 import { validateFilm } from "@/domain/validation";
@@ -38,8 +37,10 @@ import {
   applyDrop,
   type DragPayload,
   type DropTarget,
+  snappedFilmMusicStart,
   snappedItemStart,
 } from "./dropRules";
+import { selectedItem, selectedSceneId, useItemActions } from "./itemActions";
 import { Inspector } from "./Inspector";
 import { Library } from "./Library";
 import { SegmentsPanel } from "./SegmentsPanel";
@@ -49,7 +50,9 @@ import {
   Timeline,
 } from "./Timeline";
 import { TimelineSplitter, useTimelineHeight } from "./TimelineSplitter";
-import { validationMessage } from "./validationMessages";
+import { FilmIssues } from "./FilmIssues";
+import { useInvokeSetupIssues } from "./useInvokeSetupIssues";
+import { blocksExport } from "@/invoke/invokeSetup";
 
 const DRAG_ACTIVATION_PX = 5;
 const DEFAULT_PIXELS_PER_SECOND = 16;
@@ -71,7 +74,10 @@ function payloadLabel(film: Film, payload: DragPayload): string {
         sounds: t.sound,
         cameraMoves: t.cameraMove,
       }[payload.track];
+    case "newFilmMusic":
+      return t.filmMusic;
     case "existingItem":
+    case "existingFilmMusic":
       return "";
   }
 }
@@ -97,39 +103,51 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
-/** Delete removes the selected Timeline item; Escape returns to the Film settings. */
+/**
+ * Delete removes the selected Timeline item, Ctrl+D duplicates it, Ctrl+C and Ctrl+V copy it into
+ * the selected Scene, and Escape returns to the Film settings.
+ */
 function useEditorShortcuts() {
   const select = useAppStore((state) => state.select);
-  const editFilm = useAppStore((state) => state.editFilm);
+  const actions = useItemActions();
+  const latestActions = useRef(actions);
+  latestActions.current = actions;
+  const clipboard = useRef<CopiedItem | undefined>(undefined);
+
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (isTyping(event.target)) {
         return;
       }
-      const { selection } = useAppStore.getState();
+      const { selection, film } = useAppStore.getState();
+      const item = selectedItem(selection);
+      const withModifier = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
       if (event.key === "Escape") {
         select({ kind: "film" });
-        return;
-      }
-      if (
+      } else if (
         (event.key === "Delete" || event.key === "Backspace") &&
-        "itemId" in selection
+        item
       ) {
         event.preventDefault();
-        editFilm((film) =>
-          removeTrackItem(
-            film,
-            selection.sceneId,
-            selection.kind,
-            selection.itemId,
-          ),
+        latestActions.current.remove(item);
+      } else if (withModifier && key === "d" && item) {
+        event.preventDefault();
+        latestActions.current.duplicate(item);
+      } else if (withModifier && key === "c" && item && film) {
+        clipboard.current = copyItem(film, item);
+        toast(t.itemCopied);
+      } else if (withModifier && key === "v" && clipboard.current) {
+        event.preventDefault();
+        latestActions.current.paste(
+          clipboard.current,
+          selectedSceneId(selection),
         );
-        select({ kind: "film" });
       }
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [select, editFilm]);
+  }, [select]);
 }
 
 /**
@@ -140,6 +158,22 @@ function snapToTimeline(pixelsPerSecond: number): Modifier {
   return ({ transform, active }) => {
     const payload = active?.data.current as DragPayload | undefined;
     const film = useAppStore.getState().film;
+    if (payload?.kind === "existingFilmMusic" && film) {
+      const item = filmMusicOf(film).find(
+        (candidate) => candidate.id === payload.itemId,
+      );
+      const startSec = snappedFilmMusicStart(film, payload.itemId, {
+        deltaSec: transform.x / pixelsPerSecond,
+        pixelsPerSecond,
+      });
+      return item && startSec !== undefined
+        ? {
+            ...transform,
+            x: (startSec - item.startSec) * pixelsPerSecond,
+            y: 0,
+          }
+        : { ...transform, y: 0 };
+    }
     if (payload?.kind !== "existingItem" || !film) {
       return transform;
     }
@@ -176,12 +210,11 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   const select = useAppStore((state) => state.select);
   const closeFilm = useAppStore((state) => state.closeFilm);
   const ensureImageUrls = useAppStore((state) => state.ensureImageUrls);
-  const loadInvokeLoras = useAppStore((state) => state.loadInvokeLoras);
+  const loadInvokeModels = useAppStore((state) => state.loadInvokeModels);
   const [pixelsPerSecond, setPixelsPerSecond] = useState(
     DEFAULT_PIXELS_PER_SECOND,
   );
   const [activeLabel, setActiveLabel] = useState("");
-  const [showIssues, setShowIssues] = useState(false);
   const [timelineHeight, setTimelineHeight] = useTimelineHeight();
   const timelineBox = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
@@ -191,6 +224,7 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   );
   const segments = useSegments(film);
   const issues = useMemo(() => (film ? validateFilm(film) : []), [film]);
+  const warnings = useInvokeSetupIssues(film);
   const modifiers = useMemo(
     () => [snapToTimeline(pixelsPerSecond)],
     [pixelsPerSecond],
@@ -210,8 +244,8 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   }, [filmId, ensureImageUrls]);
 
   useEffect(() => {
-    loadInvokeLoras().catch(() => undefined);
-  }, [loadInvokeLoras, settings.invokeUrl, settings.invokeToken]);
+    loadInvokeModels().catch(() => undefined);
+  }, [loadInvokeModels, settings.invokeUrl, settings.invokeToken]);
 
   if (!film) {
     return null;
@@ -249,7 +283,10 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
       { payload, target, position },
       newSceneTitle,
     );
-    if (result.film === current && payload.kind === "newItem") {
+    if (
+      result.film === current &&
+      (payload.kind === "newItem" || payload.kind === "newFilmMusic")
+    ) {
       toast.warning(t.timelineNoRoom);
     }
     editFilm(() => result.film);
@@ -265,9 +302,16 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
     const pending = toast.loading(t.loading);
     try {
       await downloadFilmWorkflow(film, settings);
-      toast.success(withParams(t.exportDone, { count: segments.length }), {
-        id: pending,
-      });
+      if (warnings.length > 0) {
+        toast.warning(
+          withParams(t.exportDoneWithWarnings, { count: warnings.length }),
+          { id: pending },
+        );
+      } else {
+        toast.success(withParams(t.exportDone, { count: segments.length }), {
+          id: pending,
+        });
+      }
     } catch (error) {
       toast.error(withParams(t.exportFailed, { error: String(error) }), {
         id: pending,
@@ -325,37 +369,19 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
             <ZoomInIcon />
           </IconButton>
           <div className="relative ml-auto flex items-center gap-2">
-            {issues.length > 0 ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowIssues(!showIssues)}
-              >
-                <AlertTriangleIcon className="text-destructive" />
-                {withParams(t.issuesCount(issues.length), {
-                  count: issues.length,
-                })}
-              </Button>
-            ) : (
-              <Badge variant="secondary">
-                {withParams(t.segmentsTitle, { count: segments.length })}
-              </Badge>
-            )}
-            {showIssues && issues.length > 0 && (
-              <ul className="absolute top-10 right-0 z-30 w-96 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
-                {issues.map((issue, index) => (
-                  <li
-                    key={`${issue.code}-${index}`}
-                    className="flex gap-2 py-1"
-                  >
-                    <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-                    {validationMessage(film, issue)}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <FilmIssues
+              film={film}
+              errors={issues}
+              warnings={warnings}
+              segmentCount={segments.length}
+              onOpenSettings={onOpenSettings}
+            />
             <Button
-              disabled={issues.length > 0 || segments.length === 0}
+              disabled={
+                issues.length > 0 ||
+                warnings.some(blocksExport) ||
+                segments.length === 0
+              }
               onClick={() => void exportWorkflow()}
             >
               <DownloadIcon /> {t.exportWorkflow}

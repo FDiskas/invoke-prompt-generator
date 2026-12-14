@@ -22,6 +22,12 @@ export interface AppSettings {
   geminiModel: string;
   invokeUrl: string;
   invokeToken: string;
+  /** Keys of the Invoke models to put in exported workflows; "" lets the app choose. */
+  invokeMainModelKey: string;
+  invokeFl2vaTransformerKey: string;
+  invokeRef2vaTransformerKey: string;
+  invokeTextEncoderKey: string;
+  invokeTurboLoraKey: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -32,6 +38,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   geminiModel: "",
   invokeUrl: "",
   invokeToken: "",
+  invokeMainModelKey: "",
+  invokeFl2vaTransformerKey: "",
+  invokeRef2vaTransformerKey: "",
+  invokeTextEncoderKey: "",
+  invokeTurboLoraKey: "",
 };
 
 const SETTINGS_KEY = "app";

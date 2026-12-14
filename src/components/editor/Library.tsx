@@ -1,5 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import {
+  AudioLinesIcon,
   ClapperboardIcon,
   MessageSquareIcon,
   MusicIcon,
@@ -87,8 +88,14 @@ export function Library() {
         <LibraryItem
           id="lib-sound"
           payload={{ kind: "newItem", track: "sounds" }}
-          icon={<MusicIcon />}
+          icon={<AudioLinesIcon />}
           label={t.sound}
+        />
+        <LibraryItem
+          id="lib-film-music"
+          payload={{ kind: "newFilmMusic" }}
+          icon={<MusicIcon />}
+          label={t.filmMusic}
         />
         <p className="text-xs text-muted-foreground">{t.libraryDragHint}</p>
       </section>

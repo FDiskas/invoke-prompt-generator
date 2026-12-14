@@ -26,16 +26,24 @@ export function snapPoints(scene: Scene, excludeItemId?: string): number[] {
   return [...new Set([0, scene.durationSec, ...edges])];
 }
 
+/** Snapping to the given edges at the current zoom. */
+export function snapOptionsFor(
+  points: readonly number[],
+  pixelsPerSecond: number,
+): SnapOptions {
+  return {
+    points,
+    thresholdSec: SNAP_DISTANCE_PX / pixelsPerSecond,
+    gridSec: gridSecondsFor(pixelsPerSecond),
+  };
+}
+
 export function snapOptions(
   scene: Scene,
   pixelsPerSecond: number,
   excludeItemId?: string,
 ): SnapOptions {
-  return {
-    points: snapPoints(scene, excludeItemId),
-    thresholdSec: SNAP_DISTANCE_PX / pixelsPerSecond,
-    gridSec: gridSecondsFor(pixelsPerSecond),
-  };
+  return snapOptionsFor(snapPoints(scene, excludeItemId), pixelsPerSecond);
 }
 
 function nearestPoint(value: number, options: SnapOptions): number | undefined {

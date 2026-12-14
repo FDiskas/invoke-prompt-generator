@@ -36,8 +36,55 @@ describe("H3 base prompt", () => {
       }),
     );
     expect(prompt).toContain(
-      "[Shot 1] Anime style, a wide shot frames a small cafe at dawn.",
+      "[Shot 1] Anime style, a wide shot frames the scene.",
     );
+  });
+
+  test("the Scene description follows the framing word for word", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sceneDescription: "Moteris įeina į restoraną ir atsisėda",
+      }),
+    );
+    expect(prompt).toContain(
+      "[Shot 1] The shot frames the scene. Moteris įeina į restoraną ir atsisėda.",
+    );
+  });
+
+  test("a later part of the Scene does not repeat its description", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sceneDescription: "Moteris įeina į restoraną",
+        scenePart: { index: 1, count: 2 },
+        start: "previousSegment",
+        hasPreviousClip: true,
+      }),
+    );
+    expect(prompt).not.toContain("Moteris įeina");
+  });
+
+  test("the Ref2VA description of the Scene follows the first shot framing", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        continuityMode: "reference",
+        start: "sceneImage",
+        sceneDescription: "A woman enters the restaurant",
+      }),
+    );
+    expect(prompt).toContain(
+      "The shot begins from <Picture 1>. A woman enters the restaurant.",
+    );
+  });
+
+  test("the Ref2VA first frame definition carries no description", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        continuityMode: "reference",
+        start: "sceneImage",
+        sceneDescription: "A woman enters the restaurant",
+      }),
+    );
+    expect(prompt).toContain("<Picture 1> is the first frame of [Shot 1].\n");
   });
 
   test("a cut carries its time", () => {

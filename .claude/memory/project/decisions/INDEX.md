@@ -1,5 +1,5 @@
 - [i18n-vertimai](i18n-vertimai.md) — UI i18n uses the vertimai translate-template (translations.json key→{en,lt}); English default. tags: i18n, translations, vertimai, ui-language
-- [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue, Character dialogue rows, sound lanes, snapping, splitter, wheel zoom. tags: timeline, snapping, lanes
+- [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue, Character rows, sound lanes, Film music row, duplicate/copy/paste, snapping, splitter. tags: timeline, snapping, music
 - [shadcn-cli-cn-import](shadcn-cli-cn-import.md) — shadcn CLI may import cn from "cn" package; fix to @/lib/utils. tags: shadcn, gotcha
 - [film-style](film-style.md) — Film Style opens Shot 1 of every Segment Prompt; Scene may override or turn off. tags: style, prompt, preset
-- [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); guide from skill. tags: h3, prompt, ref2va
+- [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); Scene description as backbone. tags: h3, prompt, ref2va, scene-description

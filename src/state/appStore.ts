@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { createFilm, newId } from "@/domain/factories";
-import type { Film, InvokeModelIdentifier } from "@/domain/schema";
+import type { Film } from "@/domain/schema";
+import {
+  EMPTY_MODEL_CATALOG,
+  type InvokeModelCatalog,
+} from "@/invoke/invokeModels";
+import type { InvokeConnection } from "@/invoke/invokeSetup";
 import { invokeClientFor } from "@/services/workflowExport";
 import {
   type AppSettings,
@@ -26,7 +31,8 @@ export type Selection =
       kind: "dialogueLines" | "sounds" | "cameraMoves";
       sceneId: string;
       itemId: string;
-    };
+    }
+  | { kind: "filmMusic"; itemId: string };
 
 export type View = "catalog" | "editor";
 
@@ -37,8 +43,11 @@ interface AppState {
   selection: Selection;
   settings: AppSettings;
   imageUrls: Record<string, string>;
-  invokeLoras: InvokeModelIdentifier[];
-  loadInvokeLoras(): Promise<void>;
+  /** MiniMax H3 models of the connected Invoke; empty without an Invoke Connection. */
+  invokeModels: InvokeModelCatalog;
+  invokeConnection: InvokeConnection;
+  /** Reads the Invoke model list; rethrows a failed request after it marks the connection failed. */
+  loadInvokeModels(): Promise<void>;
   loadApp(): Promise<void>;
   refreshCatalog(): Promise<void>;
   createFilm(title: string): Promise<void>;
@@ -77,11 +86,22 @@ export const useAppStore = create<AppState>()((set, get) => ({
   selection: { kind: "film" },
   settings: DEFAULT_SETTINGS,
   imageUrls: {},
-  invokeLoras: [],
+  invokeModels: EMPTY_MODEL_CATALOG,
+  invokeConnection: "off",
 
-  async loadInvokeLoras() {
+  async loadInvokeModels() {
     const client = invokeClientFor(get().settings);
-    set({ invokeLoras: client ? await client.listMiniMaxLoras() : [] });
+    if (!client) {
+      set({ invokeModels: EMPTY_MODEL_CATALOG, invokeConnection: "off" });
+      return;
+    }
+    try {
+      const invokeModels = await client.listMiniMaxModels();
+      set({ invokeModels, invokeConnection: "ready" });
+    } catch (error) {
+      set({ invokeModels: EMPTY_MODEL_CATALOG, invokeConnection: "failed" });
+      throw error;
+    }
   },
 
   async loadApp() {

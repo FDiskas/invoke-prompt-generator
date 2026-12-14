@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { filmMusicOf } from "@/domain/filmMusic";
 import { filmWithScenes, withCharacter } from "@/domain/testFilm";
 import { applyDrop, type Drop } from "./dropRules";
 
@@ -168,5 +169,45 @@ describe("applyDrop", () => {
       position: AT_START,
     });
     expect(result.scenes[0]?.dialogueLines[0]?.speakerId).toBe(marija);
+  });
+
+  test("Film music dropped on the Music row plays to the end of the Film", () => {
+    const film = filmWithScenes([10, 10]);
+    const result = drop(film, {
+      payload: { kind: "newFilmMusic" },
+      target: { kind: "filmMusic" },
+      position: { ...AT_START, atSec: 4 },
+    });
+    expect(filmMusicOf(result)[0]).toMatchObject({ startSec: 4, endSec: 20 });
+  });
+
+  test("Film music dropped on a Scene track is not added", () => {
+    const { film, sceneId } = sceneFilm();
+    const result = drop(film, {
+      payload: { kind: "newFilmMusic" },
+      target: { kind: "sceneTrack", sceneId, track: "sounds" },
+      position: AT_START,
+    });
+    expect(filmMusicOf(result)).toEqual([]);
+  });
+
+  test("moved Film music snaps to the next Scene start", () => {
+    const film = filmWithScenes([10, 10]);
+    const added = drop(film, {
+      payload: { kind: "newFilmMusic" },
+      target: { kind: "filmMusic" },
+      position: AT_START,
+    });
+    const shortened = {
+      ...added,
+      music: filmMusicOf(added).map((item) => ({ ...item, endSec: 5 })),
+    };
+    const itemId = filmMusicOf(shortened)[0]?.id ?? "";
+    const result = drop(shortened, {
+      payload: { kind: "existingFilmMusic", itemId },
+      target: { kind: "filmMusic" },
+      position: { ...AT_START, deltaSec: 9.8 },
+    });
+    expect(filmMusicOf(result)[0]?.startSec).toBe(10);
   });
 });

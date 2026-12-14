@@ -1,6 +1,11 @@
 import type { Film } from "@/domain/schema";
 import { resolveSegments } from "@/domain/segmentPrompts";
 import { InvokeClient } from "@/invoke/invokeClient";
+import {
+  type ChosenModels,
+  chooseModels,
+  type ModelChoice,
+} from "@/invoke/invokeModels";
 import { buildFilmWorkflow } from "@/invoke/workflowBuilder";
 import type { WorkflowJson } from "@/invoke/workflowGraph";
 import { referencedImageIds } from "@/storage/catalogTransfer";
@@ -27,6 +32,16 @@ async function uploadImages(
   return names;
 }
 
+export function modelChoiceOf(settings: AppSettings): ModelChoice {
+  return {
+    mainModelKey: settings.invokeMainModelKey,
+    fl2vaTransformerKey: settings.invokeFl2vaTransformerKey,
+    ref2vaTransformerKey: settings.invokeRef2vaTransformerKey,
+    textEncoderKey: settings.invokeTextEncoderKey,
+    turboLoraKey: settings.invokeTurboLoraKey,
+  };
+}
+
 export function invokeClientFor(
   settings: AppSettings,
 ): InvokeClient | undefined {
@@ -40,11 +55,19 @@ export async function createFilmWorkflow(
   settings: AppSettings,
 ): Promise<WorkflowJson> {
   const client = invokeClientFor(settings);
-  const imageNames = client
-    ? await uploadImages(film, client)
-    : new Map<string, string>();
+  const [imageNames, models] = client
+    ? await Promise.all([
+        uploadImages(film, client),
+        client
+          .listMiniMaxModels()
+          .then((catalog) =>
+            chooseModels(catalog, modelChoiceOf(settings), film.continuityMode),
+          ),
+      ])
+    : [new Map<string, string>(), {} satisfies ChosenModels];
   return buildFilmWorkflow(film, resolveSegments(film), {
     invokeImageName: (imageId) => imageNames.get(imageId),
+    models,
   });
 }
 

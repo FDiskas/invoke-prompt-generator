@@ -41,6 +41,18 @@ describe("deriveSegments", () => {
     ).toBe(true);
   });
 
+  test("each Segment knows its part of the Scene", () => {
+    const parts = deriveSegments(filmWithScenes([30, 5])).map(
+      (segment) => segment.scenePart,
+    );
+    expect(parts).toEqual([
+      { index: 0, count: 3 },
+      { index: 1, count: 3 },
+      { index: 2, count: 3 },
+      { index: 0, count: 1 },
+    ]);
+  });
+
   test("a long Scene without breaks splits into equal pieces", () => {
     const lengths = deriveSegments(filmWithScenes([30])).map(
       (segment) => segment.frameCount,
