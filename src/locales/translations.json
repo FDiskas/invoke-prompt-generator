@@ -643,5 +643,242 @@
   },
   "sceneDescriptionHint": {
     "en": "The core of the scene: place, mood and action in time order. Every Segment Prompt of the scene is written from it. \"Write prompts with AI\" translates it, adds detail and splits the action over the scene's segments."
+  },
+  "landingMetaTitle": {
+    "en": "Film Scene Builder – plan AI films on a timeline for Invoke and MiniMax H3"
+  },
+  "landingMetaDescription": {
+    "en": "Free browser tool: plan scenes, characters, dialogue, sounds and camera moves on a timeline, then export one Invoke v7 workflow that renders the film with MiniMax H3 as seamless video with sound. No backend, no tracking – your data stays in your browser."
+  },
+  "landingSkipToContent": {
+    "en": "Skip to content"
+  },
+  "landingNavHowItWorks": {
+    "en": "How it works"
+  },
+  "landingNavInvoke": {
+    "en": "Invoke setup"
+  },
+  "landingNavPrivacy": {
+    "en": "Privacy"
+  },
+  "landingNavFaq": {
+    "en": "FAQ"
+  },
+  "landingOpenApp": {
+    "en": "Open the app"
+  },
+  "landingHeroEyebrow": {
+    "en": "Free · Runs in your browser · No account"
+  },
+  "landingHeroTitle": {
+    "en": "Plan an AI film on a timeline. Render it in Invoke."
+  },
+  "landingHeroLead": {
+    "en": "Film Scene Builder turns scenes, characters, dialogue, sounds and camera moves into one Invoke Community Edition v7 workflow. The workflow renders your film with the local MiniMax H3 model as seamless video segments with sound."
+  },
+  "landingHeroSetup": {
+    "en": "Set up Invoke"
+  },
+  "landingFactStorage": {
+    "en": "Data stays in your browser (IndexedDB)"
+  },
+  "landingFactNoTracking": {
+    "en": "No backend, no tracking, no analytics"
+  },
+  "landingFactExport": {
+    "en": "Exports one Invoke v7 workflow JSON"
+  },
+  "landingTimelineScenes": {
+    "en": "Scenes"
+  },
+  "landingTimelineCamera": {
+    "en": "Camera"
+  },
+  "landingTimelineDialogue": {
+    "en": "Dialogue"
+  },
+  "landingTimelineSounds": {
+    "en": "Sounds"
+  },
+  "landingHowTitle": {
+    "en": "How to use Film Scene Builder"
+  },
+  "landingHowLead": {
+    "en": "From an idea to a rendered film in six steps."
+  },
+  "landingStepCreateTitle": {
+    "en": "Create a film"
+  },
+  "landingStepCreateBody": {
+    "en": "Open the app and click New film. Set the target duration, quality level, aspect ratio and seed. Add Film LoRAs and a Film Style to give the whole film one look."
+  },
+  "landingStepCharactersTitle": {
+    "en": "Add characters"
+  },
+  "landingStepCharactersBody": {
+    "en": "Give each character a name, an appearance, a voice and a language. Add a reference image or Character LoRAs to keep the character the same in every segment."
+  },
+  "landingStepTimelineTitle": {
+    "en": "Build the timeline"
+  },
+  "landingStepTimelineBody": {
+    "en": "Drag scenes, camera moves, dialogue lines and sounds from the library onto the tracks. Scenes must cover the full film duration. The app estimates how long each dialogue line takes to say, and lines must not overlap."
+  },
+  "landingStepPromptsTitle": {
+    "en": "Check segments and prompts"
+  },
+  "landingStepPromptsBody": {
+    "en": "The app cuts the film into segments of at most 14.4 seconds and never cuts inside a dialogue line. It writes one MiniMax H3 prompt per segment. Edit any prompt by hand, or let the optional Prompt Assistant write them with your own Gemini or OpenAI key."
+  },
+  "landingStepExportTitle": {
+    "en": "Export the workflow"
+  },
+  "landingStepExportBody": {
+    "en": "Download one .workflow.json file for the whole film. With an Invoke connection, the LoRA and image fields are already filled in."
+  },
+  "landingStepRenderTitle": {
+    "en": "Render in Invoke"
+  },
+  "landingStepRenderBody": {
+    "en": "In Invoke, open the Workflow Editor and load the file. Select the MiniMax H3 model, fill any empty image or LoRA fields and click Invoke. Each segment appears in the gallery; the node labelled Film holds the joined result."
+  },
+  "landingInvokeTitle": {
+    "en": "Connect to your Invoke (optional)"
+  },
+  "landingInvokeLead": {
+    "en": "The connection lists your MiniMax H3 models and LoRAs and uploads reference images, so the exported workflow is complete. Without it, export still works: you pick the models and images in the Invoke form."
+  },
+  "landingInvokeNeeds": {
+    "en": "You need Invoke Community Edition v7 with the MiniMax H3 models installed."
+  },
+  "landingInvokeStepYaml": {
+    "en": "Open invokeai.yaml in your Invoke root folder and allow this page's origin:"
+  },
+  "landingInvokeOriginNote": {
+    "en": "The origin must match exactly: scheme, host and port, with no trailing slash. Invoke sends CORS headers for these origins, and only then can this page read Invoke's answers in your browser."
+  },
+  "landingInvokeStepRestart": {
+    "en": "Restart Invoke."
+  },
+  "landingInvokeStepSettings": {
+    "en": "In the app, open Settings, set the Invoke URL (for example http://localhost:9090) and click Test connection. With multiuser: false, leave the access token empty."
+  },
+  "landingInvokeLocalNetwork": {
+    "en": "Your browser may ask for permission to reach devices on your local network. Allow it, or the browser blocks the requests to localhost."
+  },
+  "landingCopy": {
+    "en": "Copy"
+  },
+  "landingCopied": {
+    "en": "Copied"
+  },
+  "landingCheckTitle": {
+    "en": "Check the connection now"
+  },
+  "landingCheckUrlLabel": {
+    "en": "Invoke URL"
+  },
+  "landingCheckButton": {
+    "en": "Check"
+  },
+  "landingCheckChecking": {
+    "en": "Checking…"
+  },
+  "landingCheckOk": {
+    "en": "Connected to Invoke {version}."
+  },
+  "landingCheckSignIn": {
+    "en": "Invoke answered, but it needs sign-in. Set the access token in the app Settings."
+  },
+  "landingCheckHttpError": {
+    "en": "Invoke answered with HTTP status {status}."
+  },
+  "landingCheckUnreachable": {
+    "en": "No answer. Make sure Invoke runs at this URL, that allow_origins contains {origin}, and that the browser may reach your local network."
+  },
+  "landingCheckNote": {
+    "en": "The check runs only when you click it. It sends one request from your browser to the URL above and nowhere else."
+  },
+  "landingPrivacyTitle": {
+    "en": "Your data stays on your computer"
+  },
+  "landingPrivacyLead": {
+    "en": "Film Scene Builder is a static web page. There is no server-side code behind it."
+  },
+  "landingPrivacyStorageTitle": {
+    "en": "Stored in your browser"
+  },
+  "landingPrivacyStorageBody": {
+    "en": "Films, images, prompts, settings and API keys are kept in this browser's IndexedDB. Clearing the site data deletes them, so export your catalog to a JSON file as a backup."
+  },
+  "landingPrivacyNoBackendTitle": {
+    "en": "No backend, no account"
+  },
+  "landingPrivacyNoBackendBody": {
+    "en": "There is no sign-up and no database on our side. The web server only delivers the page files."
+  },
+  "landingPrivacyNoTrackingTitle": {
+    "en": "No tracking, no analytics"
+  },
+  "landingPrivacyNoTrackingBody": {
+    "en": "The page loads no analytics, ads, trackers or third-party scripts, and it sets no cookies."
+  },
+  "landingPrivacyConnectionsTitle": {
+    "en": "Direct connections only"
+  },
+  "landingPrivacyConnectionsBody": {
+    "en": "Your browser talks only to the Invoke URL you set (usually on localhost) and, if you add a key, to the Gemini or OpenAI API. Catalog export never includes API keys or Invoke IDs."
+  },
+  "landingFaqTitle": {
+    "en": "Frequently asked questions"
+  },
+  "landingFaqFreeQuestion": {
+    "en": "Is Film Scene Builder free?"
+  },
+  "landingFaqFreeAnswer": {
+    "en": "Yes. You need your own Invoke install to render, and your own API key only if you use the Prompt Assistant."
+  },
+  "landingFaqNeedInvokeQuestion": {
+    "en": "Do I need Invoke to use it?"
+  },
+  "landingFaqNeedInvokeAnswer": {
+    "en": "Only to render. You can plan films, write prompts and export workflows without Invoke and without a connection."
+  },
+  "landingFaqModelsQuestion": {
+    "en": "Which Invoke version and models does it support?"
+  },
+  "landingFaqModelsAnswer": {
+    "en": "Invoke Community Edition v7 with the local MiniMax H3 video model. H3 renders video with audio at 24 fps, from 3.75 to 14.4 seconds per clip."
+  },
+  "landingFaqLengthQuestion": {
+    "en": "How long can a film be?"
+  },
+  "landingFaqLengthAnswer": {
+    "en": "There is no fixed limit. The app splits the film into segments of up to 14.4 seconds and chains them: each segment starts from the last frame of the previous one, or uses reference images in reference mode."
+  },
+  "landingFaqCorsQuestion": {
+    "en": "Why does Invoke need a CORS setting?"
+  },
+  "landingFaqCorsAnswer": {
+    "en": "Browsers do not let a web page read answers from another origin, such as http://localhost:9090, unless that server allows it. allow_origins in invokeai.yaml gives this permission to the origins you list."
+  },
+  "landingFaqDataQuestion": {
+    "en": "Where is my data, and how do I move it?"
+  },
+  "landingFaqDataAnswer": {
+    "en": "In the IndexedDB of this browser profile. Use Export in the catalog to save films to a JSON file, then Import it in another browser."
+  },
+  "landingFaqRenderQuestion": {
+    "en": "Does the app start renders in Invoke?"
+  },
+  "landingFaqRenderAnswer": {
+    "en": "No. The app only reads the model list and uploads reference images. You load and run the workflow in Invoke yourself."
+  },
+  "landingFooterText": {
+    "en": "Film Scene Builder – a static page with no tracking. Rendering happens in your own Invoke."
+  },
+  "landingNavLabel": {
+    "en": "Page sections"
   }
 }

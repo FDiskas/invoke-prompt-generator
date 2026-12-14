@@ -21,8 +21,10 @@ const TURBO_STEPS = 6;
 const FULL_STEPS = 50;
 /** Frames of the previous Segment's tail given to Ref2VA as a video reference. */
 const REFERENCE_TAIL_FRAMES = 48;
-/** Image nodes stack in the first column, under the model loader, dimensions and steps. */
-const FIRST_IMAGE_ROW = 3;
+/** Image nodes stack in the first column, under the model loader, dimensions, steps and seed. */
+const FIRST_IMAGE_ROW = 4;
+/** Row of a Segment's "Film seed + Segment index" node, below everything else in its column. */
+const SEGMENT_SEED_ROW = 8;
 
 const SECTION = {
   model: "Model",
@@ -45,6 +47,8 @@ interface SharedNodes {
   loader: string;
   dimensions: string;
   steps: string;
+  /** The Film seed; Segment n renders with seed + n. */
+  seed: string;
   transformer: Socket;
   /** Invoke keys of the LoRAs every Segment already has. */
   loraKeys: ReadonlySet<string>;
@@ -143,6 +147,16 @@ export class FilmWorkflowBuilder {
     );
     graph.labelInput({ nodeId: steps, fieldName: "value" }, "Steps");
     graph.expose({ nodeId: steps, fieldName: "value" }, SECTION.generation);
+    const seed = graph.addNode(
+      "integer",
+      { value: film.seed },
+      { label: "Seed", cell: [0, 3] },
+    );
+    graph.labelInput({ nodeId: seed, fieldName: "value" }, "Seed");
+    graph.exposeWithShuffle(
+      { nodeId: seed, fieldName: "value" },
+      SECTION.generation,
+    );
 
     const turbo: ChainedLora[] = film.useTurboLora
       ? [
@@ -169,6 +183,7 @@ export class FilmWorkflowBuilder {
       loader,
       dimensions,
       steps,
+      seed,
       transformer,
       loraKeys: appliedLoraKeys(chain),
     };
@@ -263,6 +278,11 @@ export class FilmWorkflowBuilder {
     graph.connect(...transformer, denoise, "transformer");
     graph.connect(encoder, "conditioning", denoise, "positive_conditioning");
     graph.connect(shared.steps, "value", denoise, "steps");
+    graph.connect(
+      ...this.segmentSeed(shared.seed, segment.index),
+      denoise,
+      "seed",
+    );
     this.connectCanvas(shared.dimensions, denoise);
 
     const conditioning = {
@@ -300,6 +320,23 @@ export class FilmWorkflowBuilder {
     );
     graph.connect(video, "video", trim, "video");
     return [trim, "video"];
+  }
+
+  /** Segment n renders with "Film seed + n", so one seed in the form drives the whole Film. */
+  private segmentSeed(filmSeed: string, segmentIndex: number): Socket {
+    if (segmentIndex === 0) {
+      return [filmSeed, "value"];
+    }
+    const sum = this.graph.addNode(
+      "add",
+      { b: segmentIndex },
+      {
+        label: `Segment ${segmentIndex + 1} seed`,
+        cell: [segmentIndex + 1, SEGMENT_SEED_ROW],
+      },
+    );
+    this.graph.connect(filmSeed, "value", sum, "a");
+    return [sum, "value"];
   }
 
   private connectCanvas(dimensions: string, target: string): void {

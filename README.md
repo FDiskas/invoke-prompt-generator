@@ -17,6 +17,13 @@ bun fmt         # format
 bun run build   # production build into dist/
 ```
 
+## Pages and build
+
+- `/` is the landing page ([src/index.html](src/index.html), [src/landing/](src/landing/)). `bun run build` prerenders it into `dist/index.html`, and the browser hydrates it on load.
+- `/app/` is the editor ([src/app/index.html](src/app/index.html)), rendered only in the browser.
+- The build also writes `robots.txt` and `llms.txt`. Set `SITE_URL` (for example `SITE_URL=https://films.example.com/ bun run build`) to add the canonical link, `og:url`, `sitemap.xml` and absolute URLs in `llms.txt`.
+- Landing page text lives in `src/locales/translations.json` (`landing*` keys). The page, its JSON-LD and `llms.txt` use the same text.
+
 ## Connecting to Invoke (optional)
 
 The Invoke connection fills LoRA fields from your Invoke model list and uploads start and reference images. The browser calls the Invoke API directly, so Invoke must allow this page's origin (CORS).
@@ -28,15 +35,17 @@ The Invoke connection fills LoRA fields from your Invoke model list and uploads 
    multiuser: false
 
    allow_origins:
-     - http://localhost:3000   # replace with your page's exact origin
+     - http://localhost:3000 # replace with your page's exact origin, e.g. https://films.example.com
    allow_methods: ["*"]
    allow_headers: ["*"]
    allow_credentials: true
    ```
 
    The origin must match exactly: scheme, host and port, with no trailing slash.
+
 2. Restart Invoke.
-3. In this app, open **Settings**, set **Invoke URL** (for example `http://localhost:9090`) and click **Test connection**. With `multiuser: false`, leave **Access token** empty.
+3. If the browser asks for permission to reach devices on the local network, allow it.
+4. In this app, open **Settings**, set **Invoke URL** (for example `http://localhost:9090`) and click **Test connection**. With `multiuser: false`, leave **Access token** empty.
 
 Without a connection, export still works: you pick the LoRAs and images in the Invoke form.
 

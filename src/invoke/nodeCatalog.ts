@@ -26,6 +26,12 @@ export const NODE_CATALOG = {
     connectionInputs: [],
     outputs: ["value"],
   },
+  add: {
+    version: "1.0.1",
+    inputs: { a: 0, b: 0 },
+    connectionInputs: [],
+    outputs: ["value"],
+  },
   image: {
     version: "1.0.2",
     inputs: { image: null },

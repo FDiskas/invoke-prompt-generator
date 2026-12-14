@@ -26,6 +26,22 @@ function nodesOfType(workflow: WorkflowJson, type: string) {
   return workflow.nodes.filter((node) => node.data.type === type);
 }
 
+function seedNodes(workflow: WorkflowJson) {
+  return nodesOfType(workflow, "integer").filter(
+    (node) => node.data.label === "Seed",
+  );
+}
+
+/** The "add" nodes feeding the seed of every Segment after the first. */
+function segmentSeedSums(workflow: WorkflowJson) {
+  return nodesOfType(workflow, "minimax_h3_denoise")
+    .slice(1)
+    .map((denoise) => {
+      const [sumId] = sourcesInto(workflow, denoise.id, "seed");
+      return workflow.nodes.find((node) => node.id === sumId);
+    });
+}
+
 function sourcesInto(
   workflow: WorkflowJson,
   nodeId: string,
@@ -259,6 +275,58 @@ describe("buildFilmWorkflow", () => {
       (node) => node.data.label === "Steps",
     );
     expect(steps?.data.inputs.value?.label).toBe("Steps");
+  });
+
+  test("the seed field starts at the Film seed", () => {
+    const film = { ...filmWithScenes([5]), seed: 1234 };
+    const [seed] = seedNodes(build(film));
+    expect(seed?.data.inputs.value?.value).toBe(1234);
+  });
+
+  test("the seed field has Invoke's shuffle button in the form", () => {
+    const workflow = build(filmWithScenes([5]));
+    const [seed] = seedNodes(workflow);
+    const element = Object.values(workflow.form.elements).find(
+      (candidate) =>
+        candidate.type === "node-field" &&
+        candidate.data.fieldIdentifier.nodeId === seed?.id,
+    );
+    expect(element?.type === "node-field" && element.data.showShuffle).toBe(
+      true,
+    );
+  });
+
+  test("other form fields have no shuffle button", () => {
+    const fields = Object.values(build(filmWithScenes([5])).form.elements)
+      .filter((element) => element.type === "node-field")
+      .filter((element) => element.data.showShuffle);
+    expect(fields).toHaveLength(1);
+  });
+
+  test("the first Segment renders with the form seed itself", () => {
+    const workflow = build(filmWithScenes([5, 5, 5]));
+    const [seed] = seedNodes(workflow);
+    const [first] = nodesOfType(workflow, "minimax_h3_denoise");
+    expect(sourcesInto(workflow, first?.id ?? "", "seed")).toEqual([
+      seed?.id ?? "",
+    ]);
+  });
+
+  test("Segment n renders with the form seed plus n", () => {
+    const workflow = build(filmWithScenes([5, 5, 5]));
+    const offsets = segmentSeedSums(workflow).map(
+      (sum) => sum?.data.inputs.b?.value,
+    );
+    expect(offsets).toEqual([1, 2]);
+  });
+
+  test("every Segment seed sum starts from the form seed", () => {
+    const workflow = build(filmWithScenes([5, 5, 5]));
+    const [seed] = seedNodes(workflow);
+    const addends = segmentSeedSums(workflow).flatMap((sum) =>
+      sourcesInto(workflow, sum?.id ?? "", "a"),
+    );
+    expect(addends).toEqual([seed?.id ?? "", seed?.id ?? ""]);
   });
 
   test("a LoRA picked as both Turbo and Film LoRA is applied once", () => {

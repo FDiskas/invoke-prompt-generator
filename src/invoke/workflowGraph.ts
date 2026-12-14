@@ -61,8 +61,26 @@ type FormElement =
       id: string;
       parentId: string;
       type: "node-field";
-      data: { fieldIdentifier: FieldIdentifier; showDescription: boolean };
+      data: {
+        fieldIdentifier: FieldIdentifier;
+        showDescription: boolean;
+        /** Shows Invoke's dice button, which puts a random value into a number field. */
+        showShuffle: boolean;
+        settings?: IntegerFieldSettings;
+      };
     };
+
+/** Form settings of an integer field, in the shape of Invoke's own default workflows. */
+interface IntegerFieldSettings {
+  type: "integer-field-config";
+  showShuffle: boolean;
+  component: "number-input";
+}
+
+interface FormField {
+  field: FieldIdentifier;
+  showShuffle: boolean;
+}
 
 export interface WorkflowJson {
   name: string;
@@ -103,7 +121,7 @@ export class WorkflowGraph {
   private readonly exposed: FieldIdentifier[] = [];
   private readonly formSections = new Map<
     string,
-    { label: string; fields: FieldIdentifier[] }
+    { label: string; fields: FormField[] }
   >();
   private nextId = 0;
 
@@ -172,6 +190,16 @@ export class WorkflowGraph {
 
   /** Shows a stored input in the workflow's form, under `section`. */
   expose(field: FieldIdentifier, section: string): void {
+    this.addFormField({ field, showShuffle: false }, section);
+  }
+
+  /** Shows a stored integer input in the form with Invoke's dice button, which picks a random value. */
+  exposeWithShuffle(field: FieldIdentifier, section: string): void {
+    this.addFormField({ field, showShuffle: true }, section);
+  }
+
+  private addFormField(formField: FormField, section: string): void {
+    const { field } = formField;
     if (!nodeAcceptsInput(this.nodeType(field.nodeId), field.fieldName)) {
       throw new Error(`Cannot expose unknown field ${field.fieldName}`);
     }
@@ -180,7 +208,7 @@ export class WorkflowGraph {
       label: section,
       fields: [],
     };
-    sectionEntry.fields.push(field);
+    sectionEntry.fields.push(formField);
     this.formSections.set(section, sectionEntry);
   }
 
@@ -224,13 +252,25 @@ export class WorkflowGraph {
         data: { content: section.label },
       };
       rootChildren.push(headingId);
-      section.fields.forEach((field, fieldIndex) => {
+      section.fields.forEach(({ field, showShuffle }, fieldIndex) => {
         const fieldId = `field-${sectionIndex}-${fieldIndex}`;
+        const settings: IntegerFieldSettings | undefined = showShuffle
+          ? {
+              type: "integer-field-config",
+              showShuffle,
+              component: "number-input",
+            }
+          : undefined;
         elements[fieldId] = {
           id: fieldId,
           parentId: ROOT_ELEMENT_ID,
           type: "node-field",
-          data: { fieldIdentifier: field, showDescription: false },
+          data: {
+            fieldIdentifier: field,
+            showDescription: false,
+            showShuffle,
+            ...(settings && { settings }),
+          },
         };
         rootChildren.push(fieldId);
       });

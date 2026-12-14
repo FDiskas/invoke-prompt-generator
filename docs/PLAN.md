@@ -49,7 +49,7 @@ A browser-only app. The user builds a **Film** on a **Timeline** and exports **o
 - In reference mode, the previous Segment's tail, the Scene start image and the Character Reference Images go through `minimax_h3_reference_conditioning` instead of frame conditioning.
 - A Turbo LoRA slot (6 steps) is on by default; without it the workflow uses 50 steps.
 - Each Segment gets a LoRA collection: the Film LoRAs plus the LoRAs of the Characters present in it.
-- Each Segment uses the seed `Film seed + Segment index`.
+- Each Segment uses the seed `Film seed + Segment index`. The Film seed is one **Seed** field in the Invoke form, with Invoke's dice (shuffle) button, so a new random seed changes every Segment.
 - `video_concat` joins the Segments with a short audio crossfade.
 - **Without an Invoke Connection**, images and LoRAs become exposed form fields with clear labels (for example "Scene 2 – Start image").
 
