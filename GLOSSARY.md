@@ -1,0 +1,91 @@
+# Film Scene Builder
+
+A browser app where a user assembles a Film on a timeline and exports it as one Invoke Community Edition v7 workflow that renders the Film as seamless MiniMax H3 video with sound.
+
+## Film structure
+
+**Film**:
+One catalog entry: a complete video with a target duration, a Quality Level and an Aspect Ratio.
+_Avoid_: Movie, project, video
+
+**Scene**:
+A continuous part of a Film with its own place, Characters and Camera Moves, built by the user on the Timeline.
+_Avoid_: Shot, clip, sequence
+
+**Segment**:
+One uninterrupted clip that MiniMax H3 generates in a single run, at most ~14.4 s; the app derives Segments from Scenes, the user does not create them.
+_Avoid_: Chunk, part, clip
+
+**Segment Boundary**:
+The point where one Segment ends and the next starts; placed only at natural breaks (Scene change, Camera Move change, end of a Dialogue Line), never inside a Dialogue Line.
+_Avoid_: Cut, split
+
+**Timeline**:
+The time axis of a Film with tracks for Camera Moves, Characters, Dialogue Lines and Sounds, onto which the user drags elements.
+_Avoid_: Stage, board, storyboard
+
+## Scene elements
+
+**Character**:
+A person or creature defined once per Film by name, appearance description, optional Reference Image, voice and default language, and reused across Scenes.
+_Avoid_: Actor, persona, person
+
+**Dialogue Line**:
+One utterance on the Timeline: which Character speaks, to whom, the exact text, the language and the tone.
+_Avoid_: Speech, line, subtitle
+
+**Sound**:
+A described background sound or atmosphere over a time range of the Timeline; Sounds may overlap.
+_Avoid_: Audio, track, SFX
+
+**Camera Move**:
+A shot type (wide, medium, close-up) plus a movement (static, pan, tilt, zoom, dolly) over a time range; one camera only, so Camera Moves never overlap.
+_Avoid_: Camera, angle, shot
+
+**Reference Image**:
+An image that sets the look of a Character or the first frame of a Scene.
+_Avoid_: Start picture, init image
+
+## Output settings
+
+**Quality Level**:
+One of Low (480p), Medium (544p), High (768 lowres), Ultra (768 highres).
+_Avoid_: Resolution, preset
+
+**Aspect Ratio**:
+The frame proportion of a Film, such as 16:9, 9:16 or 1:1.
+_Avoid_: Format, size
+
+**Film LoRA**:
+A LoRA with a weight that applies to every Segment of a Film, usually for style.
+_Avoid_: Global LoRA, style model
+
+**Character LoRA**:
+A LoRA with a weight tied to one Character, applied only to Segments where that Character appears.
+_Avoid_: Actor LoRA, identity model
+
+**Continuity Mode**:
+How a Film keeps Segments continuous: frame chain (each Segment starts from the previous Segment's last frame) or reference (each Segment is guided by the end of the previous Segment and the Characters' Reference Images).
+_Avoid_: Mode, chaining type
+
+## Assistance and catalog
+
+**Prompt Assistant**:
+An optional Gemini or OpenAI model, chosen by the user, that expands descriptions and writes one prompt per Segment.
+_Avoid_: AI, helper, copilot
+
+**Segment Prompt**:
+The final text given to MiniMax H3 for one Segment, including its Characters, Camera Move, Sounds and Dialogue Lines.
+_Avoid_: Prompt, description
+
+**Stale Segment Prompt**:
+A Segment Prompt whose Timeline content changed after it was written, and which waits for the user to regenerate or keep it.
+_Avoid_: Outdated prompt, dirty prompt
+
+**Invoke Connection**:
+The optional address of the user's Invoke server, used only to list LoRAs and upload Reference Images, never to run workflows.
+_Avoid_: Backend, server, API
+
+**Catalog**:
+The user's local collection of Films, with export and import.
+_Avoid_: Library, gallery, archive

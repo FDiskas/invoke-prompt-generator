@@ -1,0 +1,2 @@
+- [invoke-v7/](invoke-v7/INDEX.md) — InvokeAI CE v7 workflow format and video/audio node facts. tags: invoke, workflow, json, minimax-h3, video
+- [decisions/](decisions/INDEX.md) — project decisions and gotchas: i18n library, timeline placement/snapping, shadcn CLI. tags: decisions, i18n, timeline, shadcn

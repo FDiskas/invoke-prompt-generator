@@ -1,0 +1,119 @@
+import { describe, expect, test } from "bun:test";
+import { deriveSegments } from "./segmentation";
+import {
+  dialogueLine,
+  filmWithScenes,
+  updateScene,
+  withCharacter,
+} from "./testFilm";
+import {
+  CROSSFADE_FRAMES,
+  FPS,
+  MAX_GENERATED_FRAMES,
+  secondsToFrames,
+} from "./timing";
+
+const THREE_MINUTES = 180;
+
+function sumFrames(film: ReturnType<typeof filmWithScenes>): number {
+  return deriveSegments(film).reduce(
+    (sum, segment) => sum + segment.frameCount,
+    0,
+  );
+}
+
+describe("deriveSegments", () => {
+  test("a short Scene becomes one Segment", () => {
+    expect(deriveSegments(filmWithScenes([5]))).toHaveLength(1);
+  });
+
+  test("Segments add up to the exact Film length", () => {
+    const film = filmWithScenes([47.3, 61.9, 70.8]);
+    expect(sumFrames(film)).toBe(secondsToFrames(THREE_MINUTES));
+  });
+
+  test("a three minute Scene splits into Segments H3 can render", () => {
+    const segments = deriveSegments(filmWithScenes([THREE_MINUTES]));
+    expect(
+      segments.every(
+        (segment) => segment.generatedFrames <= MAX_GENERATED_FRAMES,
+      ),
+    ).toBe(true);
+  });
+
+  test("a long Scene without breaks splits into equal pieces", () => {
+    const lengths = deriveSegments(filmWithScenes([30])).map(
+      (segment) => segment.frameCount,
+    );
+    expect(lengths).toEqual([240, 240, 240]);
+  });
+
+  test("only the first Segment has no crossfade head", () => {
+    const overlaps = deriveSegments(filmWithScenes([10, 10])).map(
+      (segment) => segment.headOverlapFrames,
+    );
+    expect(overlaps).toEqual([0, CROSSFADE_FRAMES]);
+  });
+
+  test("generated frames are on the 17n+5 grid", () => {
+    const segments = deriveSegments(filmWithScenes([7, 13, 2]));
+    expect(
+      segments.every((segment) => (segment.generatedFrames - 5) % 17 === 0),
+    ).toBe(true);
+  });
+
+  test("no Segment Boundary falls inside a Dialogue Line", () => {
+    const base = withCharacter(filmWithScenes([30]), "Jonas");
+    const speaker = base.characters[0]?.id ?? "";
+    const film = updateScene(base, 0, {
+      dialogueLines: [dialogueLine(speaker, 13, 17)],
+    });
+    const boundaries = deriveSegments(film).map(
+      (segment) => segment.filmStartFrame,
+    );
+    const lineFrames = { start: 13 * FPS, end: 17 * FPS };
+    expect(
+      boundaries.some(
+        (frame) => frame > lineFrames.start && frame < lineFrames.end,
+      ),
+    ).toBe(false);
+  });
+
+  test("a Segment Boundary prefers the end of a Dialogue Line", () => {
+    const base = withCharacter(filmWithScenes([20]), "Jonas");
+    const speaker = base.characters[0]?.id ?? "";
+    const film = updateScene(base, 0, {
+      dialogueLines: [dialogueLine(speaker, 6, 9)],
+    });
+    expect(deriveSegments(film)[1]?.filmStartFrame).toBe(9 * FPS);
+  });
+
+  test("the first Segment of a Scene with a start image opens on it", () => {
+    const film = updateScene(filmWithScenes([5, 5]), 1, {
+      startImageId: "image-1",
+    });
+    expect(deriveSegments(film).map((segment) => segment.start)).toEqual([
+      "text",
+      "sceneImage",
+    ]);
+  });
+
+  test("later Segments continue from the previous one", () => {
+    const starts = deriveSegments(filmWithScenes([20])).map(
+      (segment) => segment.start,
+    );
+    expect(starts).toEqual(["text", "previousSegment"]);
+  });
+
+  test("dialogue frames are counted from the Segment start", () => {
+    const base = withCharacter(filmWithScenes([20]), "Jonas");
+    const speaker = base.characters[0]?.id ?? "";
+    const film = updateScene(base, 0, {
+      dialogueLines: [dialogueLine(speaker, 13, 15)],
+    });
+    const second = deriveSegments(film)[1];
+    expect(second?.dialogueLines[0]?.startFrame).toBe(
+      13 * FPS - (second?.filmStartFrame ?? 0),
+    );
+  });
+});

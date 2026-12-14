@@ -1,0 +1,491 @@
+{
+  "appTitle": {
+    "en": "Film Scene Builder"
+  },
+  "aspectRatio": {
+    "en": "Aspect ratio"
+  },
+  "assistExpand": {
+    "en": "Expand with AI"
+  },
+  "backToCatalog": {
+    "en": "Back to catalog"
+  },
+  "cameraMove": {
+    "en": "Camera move"
+  },
+  "cameraMovement": {
+    "en": "Movement"
+  },
+  "cameraMoves": {
+    "en": "Camera"
+  },
+  "cameraShot": {
+    "en": "Shot type"
+  },
+  "cancel": {
+    "en": "Cancel"
+  },
+  "catalogConflict": {
+    "en": "\"{title}\" is already in your catalog. Replace it, or import a copy?"
+  },
+  "catalogConflictTitle": {
+    "en": "Film already exists"
+  },
+  "catalogCopySuffix": {
+    "en": "(copy)"
+  },
+  "catalogDeleteConfirm": {
+    "en": "\"{title}\" and its prompts will be removed from this browser. This cannot be undone."
+  },
+  "catalogDeleteTitle": {
+    "en": "Delete film?"
+  },
+  "catalogDeleted": {
+    "en": "\"{title}\" deleted."
+  },
+  "catalogEmpty": {
+    "en": "Your catalog is empty. Create a film or import a catalog file."
+  },
+  "catalogExportAll": {
+    "en": "Export all"
+  },
+  "catalogExportOne": {
+    "en": "Export this film"
+  },
+  "catalogImport": {
+    "en": "Import"
+  },
+  "catalogImportCopy": {
+    "en": "Import as copy"
+  },
+  "catalogImportFailed": {
+    "en": "Import failed: {error}"
+  },
+  "catalogImported": {
+    "en": "Imported {count} film(s)."
+  },
+  "catalogNewFilm": {
+    "en": "New film"
+  },
+  "catalogNewTitle": {
+    "en": "Title of the new film"
+  },
+  "catalogReplace": {
+    "en": "Replace"
+  },
+  "catalogScenes": {
+    "en": {
+      "one": "{count} scene",
+      "other": "{count} scenes"
+    }
+  },
+  "catalogUntitled": {
+    "en": "Untitled film"
+  },
+  "catalogUpdated": {
+    "en": "Updated {date}"
+  },
+  "character": {
+    "en": "Character"
+  },
+  "characterAppearance": {
+    "en": "Appearance"
+  },
+  "characterImageUnusedHint": {
+    "en": "Frame chain mode does not use character images. Switch the film to reference mode to use them."
+  },
+  "characterLoras": {
+    "en": "Character LoRAs"
+  },
+  "characterName": {
+    "en": "Name"
+  },
+  "characterReferenceImage": {
+    "en": "Reference image"
+  },
+  "characterVoice": {
+    "en": "Voice"
+  },
+  "characters": {
+    "en": "Characters"
+  },
+  "close": {
+    "en": "Close"
+  },
+  "continuityFrameChain": {
+    "en": "Frame chain (FL2VA)"
+  },
+  "continuityFrameChainHint": {
+    "en": "Each segment starts from the last frame of the previous one. Character images are not used."
+  },
+  "continuityMode": {
+    "en": "Continuity mode"
+  },
+  "continuityReference": {
+    "en": "Reference (Ref2VA)"
+  },
+  "continuityReferenceHint": {
+    "en": "Each segment gets the end of the previous segment and the character images as references. Needs the Ref2VA transformer in Invoke."
+  },
+  "delete": {
+    "en": "Delete"
+  },
+  "dialogueAddressee": {
+    "en": "Speaks to"
+  },
+  "dialogueLine": {
+    "en": "Dialogue line"
+  },
+  "dialogueLines": {
+    "en": "Dialogue"
+  },
+  "dialogueNobody": {
+    "en": "Nobody in particular"
+  },
+  "dialogueSpeaker": {
+    "en": "Speaker"
+  },
+  "dialogueSplit": {
+    "en": "Split into two lines"
+  },
+  "dialogueText": {
+    "en": "Text"
+  },
+  "dialogueTone": {
+    "en": "Tone"
+  },
+  "dialogueTooLong": {
+    "en": "A dialogue line can be at most {seconds} s, so it fits in one segment."
+  },
+  "done": {
+    "en": "Done"
+  },
+  "end": {
+    "en": "End (s)"
+  },
+  "exportDone": {
+    "en": "Workflow with {count} segment(s) downloaded."
+  },
+  "exportFailed": {
+    "en": "Export failed: {error}"
+  },
+  "exportWorkflow": {
+    "en": "Export workflow"
+  },
+  "filmDuration": {
+    "en": "Duration (s)"
+  },
+  "filmFitToScenes": {
+    "en": "Fit to scenes"
+  },
+  "filmLoras": {
+    "en": "Film LoRAs"
+  },
+  "filmScenesTotal": {
+    "en": "Scenes total: {seconds} s"
+  },
+  "filmSettings": {
+    "en": "Film settings"
+  },
+  "imageUpload": {
+    "en": "Upload image"
+  },
+  "issueCameraOverlap": {
+    "en": "Camera moves overlap in \"{scene}\". There is only one camera."
+  },
+  "issueDialogueEmpty": {
+    "en": "A dialogue line in \"{scene}\" has no text."
+  },
+  "issueDialogueOverlap": {
+    "en": "Dialogue lines overlap in \"{scene}\"."
+  },
+  "issueDialogueTooLong": {
+    "en": "A dialogue line in \"{scene}\" is too long. Split it."
+  },
+  "issueDurationMismatch": {
+    "en": "Scenes last {scenes} s, but the film lasts {film} s. Change a scene or use \"Fit to scenes\"."
+  },
+  "issueItemOutsideScene": {
+    "en": "An item in \"{scene}\" is outside the scene."
+  },
+  "issueNoScenes": {
+    "en": "Add at least one scene."
+  },
+  "issueReferenceModeNeedsReference": {
+    "en": "Reference mode needs a start image or a character image in the first scene."
+  },
+  "issueUnknownSpeaker": {
+    "en": "A dialogue line in \"{scene}\" has no speaker."
+  },
+  "issuesCount": {
+    "en": {
+      "one": "{count} problem",
+      "other": "{count} problems"
+    }
+  },
+  "language": {
+    "en": "Language"
+  },
+  "libraryAddCharacter": {
+    "en": "Add character"
+  },
+  "libraryCharacterHint": {
+    "en": "Drag a character onto a scene, or onto the dialogue track to make it speak."
+  },
+  "libraryDragHint": {
+    "en": "Drag elements onto the timeline."
+  },
+  "libraryElements": {
+    "en": "Elements"
+  },
+  "libraryNewCharacterName": {
+    "en": "New character"
+  },
+  "loading": {
+    "en": "Working…"
+  },
+  "loraAdd": {
+    "en": "Add LoRA"
+  },
+  "loraChooseInInvoke": {
+    "en": "Choose in Invoke"
+  },
+  "loraHintNoInvoke": {
+    "en": "Without an Invoke connection, you choose LoRA files in the Invoke form after import."
+  },
+  "loraInvokeModel": {
+    "en": "Invoke model"
+  },
+  "loraName": {
+    "en": "Name"
+  },
+  "loraWeight": {
+    "en": "Weight"
+  },
+  "moveLeft": {
+    "en": "Move left"
+  },
+  "moveRight": {
+    "en": "Move right"
+  },
+  "open": {
+    "en": "Open"
+  },
+  "quality": {
+    "en": "Quality"
+  },
+  "qualityHigh": {
+    "en": "High (768 lowres)"
+  },
+  "qualityLow": {
+    "en": "Low (480p)"
+  },
+  "qualityMedium": {
+    "en": "Medium (544p)"
+  },
+  "qualityUltra": {
+    "en": "Ultra (768 highres)"
+  },
+  "remove": {
+    "en": "Remove"
+  },
+  "scene": {
+    "en": "Scene"
+  },
+  "sceneCharactersHint": {
+    "en": "Drag characters from the library onto the scene header."
+  },
+  "sceneDefaultTitle": {
+    "en": "Scene {number}"
+  },
+  "sceneDescription": {
+    "en": "Description"
+  },
+  "sceneDuration": {
+    "en": "Duration (s)"
+  },
+  "sceneStartImage": {
+    "en": "Start image"
+  },
+  "scenes": {
+    "en": "Scenes"
+  },
+  "seed": {
+    "en": "Seed"
+  },
+  "seedRandom": {
+    "en": "Random seed"
+  },
+  "segmentStartPrevious": {
+    "en": "continues"
+  },
+  "segmentStartSceneImage": {
+    "en": "start image"
+  },
+  "segmentStartText": {
+    "en": "from text"
+  },
+  "segmentsEdited": {
+    "en": "edited"
+  },
+  "segmentsEmpty": {
+    "en": "Add scenes to see the segments."
+  },
+  "segmentsFrames": {
+    "en": "{generated} → {kept} frames"
+  },
+  "segmentsKeep": {
+    "en": "Keep"
+  },
+  "segmentsKeepEdits": {
+    "en": "Keep my edits"
+  },
+  "segmentsNoAssistant": {
+    "en": "Set an AI key in settings to write prompts with AI."
+  },
+  "segmentsOverwrite": {
+    "en": "Overwrite"
+  },
+  "segmentsOverwriteEdited": {
+    "en": "{count} segment prompt(s) contain your own edits."
+  },
+  "segmentsOverwriteTitle": {
+    "en": "Overwrite your edits?"
+  },
+  "segmentsPending": {
+    "en": "{count} to write"
+  },
+  "segmentsReset": {
+    "en": "Reset"
+  },
+  "segmentsTitle": {
+    "en": "Segments ({count})"
+  },
+  "segmentsWriteWithAi": {
+    "en": "Write prompts with AI"
+  },
+  "segmentsWritten": {
+    "en": "Wrote {count} prompt(s)."
+  },
+  "settingsAssistant": {
+    "en": "Prompt Assistant"
+  },
+  "settingsChooseModel": {
+    "en": "Choose a model"
+  },
+  "settingsGeminiKey": {
+    "en": "Gemini API key"
+  },
+  "settingsGeminiModel": {
+    "en": "Gemini model"
+  },
+  "settingsInvoke": {
+    "en": "Invoke connection (optional)"
+  },
+  "settingsInvokeConnected": {
+    "en": "Connected. {count} MiniMax H3 LoRA(s) found."
+  },
+  "settingsInvokeHint": {
+    "en": "Used only to list LoRAs and upload reference images. Invoke may need a CORS setting for this page."
+  },
+  "settingsInvokeTest": {
+    "en": "Test connection"
+  },
+  "settingsInvokeToken": {
+    "en": "Access token (if sign-in is on)"
+  },
+  "settingsInvokeUrl": {
+    "en": "Invoke URL"
+  },
+  "settingsInvokeUrlMissing": {
+    "en": "Enter the Invoke URL first."
+  },
+  "settingsKeyMissing": {
+    "en": "Enter the API key first."
+  },
+  "settingsKeysLocal": {
+    "en": "Keys stay in this browser only. They are never part of a catalog export."
+  },
+  "settingsLoadModels": {
+    "en": "Load models"
+  },
+  "settingsOpenAiKey": {
+    "en": "OpenAI API key"
+  },
+  "settingsOpenAiModel": {
+    "en": "OpenAI model"
+  },
+  "settingsProvider": {
+    "en": "Provider"
+  },
+  "settingsProviderNone": {
+    "en": "None"
+  },
+  "settingsTitle": {
+    "en": "Settings"
+  },
+  "sound": {
+    "en": "Sound"
+  },
+  "soundDescription": {
+    "en": "Description"
+  },
+  "sounds": {
+    "en": "Sounds"
+  },
+  "start": {
+    "en": "Start (s)"
+  },
+  "statusCurrent": {
+    "en": "current"
+  },
+  "statusStale": {
+    "en": "stale"
+  },
+  "statusTemplate": {
+    "en": "template"
+  },
+  "themeDark": {
+    "en": "Dark theme"
+  },
+  "themeLight": {
+    "en": "Light theme"
+  },
+  "timelineDropScene": {
+    "en": "Drop a scene here"
+  },
+  "timelineEmpty": {
+    "en": "Drag a scene here to start"
+  },
+  "timelineNoCharacters": {
+    "en": "no characters"
+  },
+  "timelineNoRoom": {
+    "en": "No free space there. Camera moves and dialogue lines cannot overlap, and a dialogue line needs a character."
+  },
+  "timelineResizeScene": {
+    "en": "Drag to change the scene length"
+  },
+  "timelineSegmentBoundary": {
+    "en": "Segment boundary"
+  },
+  "timelineZoomHint": {
+    "en": "Wheel: zoom · Shift+wheel: scroll"
+  },
+  "title": {
+    "en": "Title"
+  },
+  "turboLora": {
+    "en": "Turbo LoRA (6 steps instead of 50)"
+  },
+  "zoom": {
+    "en": "Zoom"
+  },
+  "zoomIn": {
+    "en": "Zoom in"
+  },
+  "zoomOut": {
+    "en": "Zoom out"
+  }
+}

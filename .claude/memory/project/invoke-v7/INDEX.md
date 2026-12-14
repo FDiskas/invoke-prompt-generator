@@ -1,0 +1,2 @@
+- [invoke-v7-workflow-json](invoke-v7-workflow-json.md) — exported workflow JSON shape, node/edge shape, meta.version 4.0.0. tags: invoke, workflow, json, export, schema
+- [invoke-v7-video-nodes](invoke-v7-video-nodes.md) — MiniMax H3 nodes, limits, FL2VA/Ref2VA exclusive, collect-chain ordering, no TTS/audio-mix. tags: minimax-h3, video, audio, lora, concat

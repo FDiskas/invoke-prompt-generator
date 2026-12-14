@@ -1,0 +1,3 @@
+- [i18n-vertimai](i18n-vertimai.md) — UI i18n uses the vertimai translate-template (translations.json key→{en,lt}); English default. tags: i18n, translations, vertimai, ui-language
+- [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue tracks, nearest-gap placement, edge/grid snap, wheel zoom. tags: timeline, snapping, overlap
+- [shadcn-cli-cn-import](shadcn-cli-cn-import.md) — shadcn CLI may import cn from "cn" package; fix to @/lib/utils. tags: shadcn, gotcha

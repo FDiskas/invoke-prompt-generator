@@ -1,0 +1,387 @@
+import {
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  type DragStartEvent,
+  type Modifier,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  AlertTriangleIcon,
+  ArrowLeftIcon,
+  DownloadIcon,
+  SettingsIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { IconButton } from "@/components/feedback/IconButton";
+import { ThemeToggle } from "@/components/feedback/ThemeToggle";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
+import { removeTrackItem } from "@/domain/filmEdits";
+import type { Film } from "@/domain/schema";
+import { resolveSegments } from "@/domain/segmentPrompts";
+import { validateFilm } from "@/domain/validation";
+import { translate as t, withParams } from "@/i18n/translate";
+import { downloadFilmWorkflow } from "@/services/workflowExport";
+import { useAppStore } from "@/state/appStore";
+import { referencedImageIds } from "@/storage/catalogTransfer";
+import {
+  applyDrop,
+  type DragPayload,
+  type DropTarget,
+  snappedItemStart,
+} from "./dropRules";
+import { Inspector } from "./Inspector";
+import { Library } from "./Library";
+import { SegmentsPanel } from "./SegmentsPanel";
+import {
+  MAX_PIXELS_PER_SECOND,
+  MIN_PIXELS_PER_SECOND,
+  Timeline,
+} from "./Timeline";
+import { validationMessage } from "./validationMessages";
+
+const DRAG_ACTIVATION_PX = 5;
+const DEFAULT_PIXELS_PER_SECOND = 16;
+const BUTTON_ZOOM_FACTOR = 1.5;
+
+function payloadLabel(film: Film, payload: DragPayload): string {
+  switch (payload.kind) {
+    case "newScene":
+      return t.scene;
+    case "character":
+      return (
+        film.characters.find(
+          (character) => character.id === payload.characterId,
+        )?.name ?? t.character
+      );
+    case "newItem":
+      return {
+        dialogueLines: t.dialogueLine,
+        sounds: t.sound,
+        cameraMoves: t.cameraMove,
+      }[payload.track];
+    case "existingItem":
+      return "";
+  }
+}
+
+function useSegments(film: Film | undefined) {
+  return useMemo(() => {
+    if (!film) {
+      return [];
+    }
+    try {
+      return resolveSegments(film);
+    } catch {
+      return [];
+    }
+  }, [film]);
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+  );
+}
+
+/** Delete removes the selected Timeline item; Escape returns to the Film settings. */
+function useEditorShortcuts() {
+  const select = useAppStore((state) => state.select);
+  const editFilm = useAppStore((state) => state.editFilm);
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (isTyping(event.target)) {
+        return;
+      }
+      const { selection } = useAppStore.getState();
+      if (event.key === "Escape") {
+        select({ kind: "film" });
+        return;
+      }
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        "itemId" in selection
+      ) {
+        event.preventDefault();
+        editFilm((film) =>
+          removeTrackItem(
+            film,
+            selection.sceneId,
+            selection.kind,
+            selection.itemId,
+          ),
+        );
+        select({ kind: "film" });
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [select, editFilm]);
+}
+
+/** Shows Timeline items at their snapped position while they are dragged, and keeps them on their track. */
+function snapToTimeline(pixelsPerSecond: number): Modifier {
+  return ({ transform, active }) => {
+    const payload = active?.data.current as DragPayload | undefined;
+    const film = useAppStore.getState().film;
+    if (payload?.kind !== "existingItem" || !film) {
+      return transform;
+    }
+    const item = film.scenes
+      .find((scene) => scene.id === payload.sceneId)
+      ?.[payload.track].find((candidate) => candidate.id === payload.itemId);
+    const startSec = snappedItemStart(film, payload, {
+      deltaSec: transform.x / pixelsPerSecond,
+      pixelsPerSecond,
+    });
+    if (!item || startSec === undefined) {
+      return { ...transform, y: 0 };
+    }
+    return {
+      ...transform,
+      x: (startSec - item.startSec) * pixelsPerSecond,
+      y: 0,
+    };
+  };
+}
+
+function clampZoom(pixelsPerSecond: number): number {
+  return Math.min(
+    MAX_PIXELS_PER_SECOND,
+    Math.max(MIN_PIXELS_PER_SECOND, pixelsPerSecond),
+  );
+}
+
+export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const film = useAppStore((state) => state.film);
+  const settings = useAppStore((state) => state.settings);
+  const editFilm = useAppStore((state) => state.editFilm);
+  const select = useAppStore((state) => state.select);
+  const closeFilm = useAppStore((state) => state.closeFilm);
+  const ensureImageUrls = useAppStore((state) => state.ensureImageUrls);
+  const loadInvokeLoras = useAppStore((state) => state.loadInvokeLoras);
+  const [pixelsPerSecond, setPixelsPerSecond] = useState(
+    DEFAULT_PIXELS_PER_SECOND,
+  );
+  const [activeLabel, setActiveLabel] = useState("");
+  const [showIssues, setShowIssues] = useState(false);
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: DRAG_ACTIVATION_PX },
+    }),
+  );
+  const segments = useSegments(film);
+  const issues = useMemo(() => (film ? validateFilm(film) : []), [film]);
+  const modifiers = useMemo(
+    () => [snapToTimeline(pixelsPerSecond)],
+    [pixelsPerSecond],
+  );
+  const zoomTo = useCallback(
+    (next: number) => setPixelsPerSecond(clampZoom(next)),
+    [],
+  );
+  const filmId = film?.id;
+  useEditorShortcuts();
+
+  useEffect(() => {
+    const openedFilm = useAppStore.getState().film;
+    if (filmId && openedFilm) {
+      void ensureImageUrls(referencedImageIds(openedFilm));
+    }
+  }, [filmId, ensureImageUrls]);
+
+  useEffect(() => {
+    loadInvokeLoras().catch(() => undefined);
+  }, [loadInvokeLoras, settings.invokeUrl, settings.invokeToken]);
+
+  if (!film) {
+    return null;
+  }
+
+  function handleDragStart(event: DragStartEvent) {
+    if (film) {
+      setActiveLabel(
+        payloadLabel(film, event.active.data.current as DragPayload),
+      );
+    }
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    setActiveLabel("");
+    const payload = event.active.data.current as DragPayload | undefined;
+    const target = event.over?.data.current as DropTarget | undefined;
+    const current = useAppStore.getState().film;
+    if (!payload || !target || !event.over || !current) {
+      return;
+    }
+    const translated = event.active.rect.current.translated;
+    const position = {
+      atSec: translated
+        ? (translated.left - event.over.rect.left) / pixelsPerSecond
+        : 0,
+      deltaSec: event.delta.x / pixelsPerSecond,
+      pixelsPerSecond,
+    };
+    const newSceneTitle = withParams(t.sceneDefaultTitle, {
+      number: current.scenes.length + 1,
+    });
+    const result = applyDrop(
+      current,
+      { payload, target, position },
+      newSceneTitle,
+    );
+    if (result.film === current && payload.kind === "newItem") {
+      toast.warning(t.timelineNoRoom);
+    }
+    editFilm(() => result.film);
+    if (result.selection) {
+      select(result.selection);
+    }
+  }
+
+  async function exportWorkflow() {
+    if (!film) {
+      return;
+    }
+    const pending = toast.loading(t.loading);
+    try {
+      await downloadFilmWorkflow(film, settings);
+      toast.success(withParams(t.exportDone, { count: segments.length }), {
+        id: pending,
+      });
+    } catch (error) {
+      toast.error(withParams(t.exportFailed, { error: String(error) }), {
+        id: pending,
+      });
+    }
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      modifiers={modifiers}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setActiveLabel("")}
+    >
+      <div className="flex h-screen w-full flex-col">
+        <header className="flex items-center gap-2 border-b bg-background px-3 py-2">
+          <IconButton
+            label={t.backToCatalog}
+            size="icon"
+            onClick={() => void closeFilm()}
+          >
+            <ArrowLeftIcon />
+          </IconButton>
+          <Input
+            className="max-w-xs font-semibold"
+            value={film.title}
+            aria-label={t.title}
+            onChange={(event) =>
+              editFilm((current) => ({ ...current, title: event.target.value }))
+            }
+          />
+          <Separator orientation="vertical" className="mx-2 h-6" />
+          <IconButton
+            label={t.zoomOut}
+            onClick={() => zoomTo(pixelsPerSecond / BUTTON_ZOOM_FACTOR)}
+          >
+            <ZoomOutIcon />
+          </IconButton>
+          <Slider
+            className="w-32"
+            aria-label={t.zoom}
+            min={Math.log2(MIN_PIXELS_PER_SECOND)}
+            max={Math.log2(MAX_PIXELS_PER_SECOND)}
+            step={0.05}
+            value={[Math.log2(pixelsPerSecond)]}
+            onValueChange={([value]) =>
+              value !== undefined && zoomTo(2 ** value)
+            }
+          />
+          <IconButton
+            label={t.zoomIn}
+            onClick={() => zoomTo(pixelsPerSecond * BUTTON_ZOOM_FACTOR)}
+          >
+            <ZoomInIcon />
+          </IconButton>
+          <div className="relative ml-auto flex items-center gap-2">
+            {issues.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowIssues(!showIssues)}
+              >
+                <AlertTriangleIcon className="text-destructive" />
+                {withParams(t.issuesCount(issues.length), {
+                  count: issues.length,
+                })}
+              </Button>
+            ) : (
+              <Badge variant="secondary">
+                {withParams(t.segmentsTitle, { count: segments.length })}
+              </Badge>
+            )}
+            {showIssues && issues.length > 0 && (
+              <ul className="absolute top-10 right-0 z-30 w-96 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
+                {issues.map((issue, index) => (
+                  <li
+                    key={`${issue.code}-${index}`}
+                    className="flex gap-2 py-1"
+                  >
+                    <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+                    {validationMessage(film, issue)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button
+              disabled={issues.length > 0 || segments.length === 0}
+              onClick={() => void exportWorkflow()}
+            >
+              <DownloadIcon /> {t.exportWorkflow}
+            </Button>
+            <ThemeToggle />
+            <IconButton
+              label={t.settingsTitle}
+              size="icon"
+              onClick={onOpenSettings}
+            >
+              <SettingsIcon />
+            </IconButton>
+          </div>
+        </header>
+        <div className="flex min-h-0 flex-1">
+          <Library />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <Timeline
+              pixelsPerSecond={pixelsPerSecond}
+              onZoom={zoomTo}
+              segments={segments.map((resolved) => resolved.segment)}
+            />
+            <SegmentsPanel segments={segments} />
+          </main>
+          <Inspector />
+        </div>
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {activeLabel && (
+          <div className="rounded-md border bg-card px-3 py-2 text-sm shadow-lg">
+            {activeLabel}
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}

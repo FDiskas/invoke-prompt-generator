@@ -1,0 +1,45 @@
+import type { Film } from "@/domain/schema";
+import type { ValidationIssue } from "@/domain/validation";
+import { translate as t, withParams } from "@/i18n/translate";
+
+function sceneTitle(film: Film, sceneId: string): string {
+  return film.scenes.find((scene) => scene.id === sceneId)?.title ?? "?";
+}
+
+export function validationMessage(film: Film, issue: ValidationIssue): string {
+  switch (issue.code) {
+    case "noScenes":
+      return t.issueNoScenes;
+    case "durationMismatch":
+      return withParams(t.issueDurationMismatch, {
+        scenes: issue.scenesSec.toFixed(1),
+        film: issue.filmSec.toFixed(1),
+      });
+    case "cameraOverlap":
+      return withParams(t.issueCameraOverlap, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "dialogueOverlap":
+      return withParams(t.issueDialogueOverlap, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "dialogueTooLong":
+      return withParams(t.issueDialogueTooLong, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "dialogueEmpty":
+      return withParams(t.issueDialogueEmpty, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "unknownSpeaker":
+      return withParams(t.issueUnknownSpeaker, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "itemOutsideScene":
+      return withParams(t.issueItemOutsideScene, {
+        scene: sceneTitle(film, issue.sceneId),
+      });
+    case "referenceModeNeedsReference":
+      return t.issueReferenceModeNeedsReference;
+  }
+}

@@ -1,0 +1,1 @@
+- [project/](project/INDEX.md) — external system facts and project context. tags: invoke, workflow, minimax, video

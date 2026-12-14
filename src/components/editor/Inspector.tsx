@@ -1,0 +1,724 @@
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  DicesIcon,
+  ScissorsIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  ChoiceField,
+  choicesOf,
+  Field,
+  NumberField,
+  TextAreaField,
+  TextField,
+} from "@/components/form/fields";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { randomSeed } from "@/domain/factories";
+import {
+  fitFilmToScenes,
+  moveScene,
+  removeCharacter,
+  removeCharacterFromScene,
+  removeScene,
+  removeTrackItem,
+  setDialogueText,
+  splitDialogueLine,
+  type TrackName,
+  updateCharacter,
+  updateScene,
+  updateTrackItem,
+} from "@/domain/filmEdits";
+import {
+  ASPECT_RATIOS,
+  CAMERA_MOVEMENTS,
+  type CameraMove,
+  type ContinuityMode,
+  type DialogueLine,
+  type Film,
+  type QualityLevel,
+  type Scene,
+  SHOT_TYPES,
+  type Sound,
+} from "@/domain/schema";
+import { MAX_DIALOGUE_SECONDS } from "@/domain/timing";
+import { totalSceneSeconds } from "@/domain/validation";
+import { translate as t, withParams } from "@/i18n/translate";
+import { type Selection, useAppStore } from "@/state/appStore";
+import { AssistButton, ImagePicker, LoraListEditor } from "./inspectorWidgets";
+
+type EditFilm = (change: (film: Film) => Film) => void;
+
+function Panel({
+  title,
+  children,
+  actions,
+}: {
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-semibold">{title}</h2>
+        <div className="flex gap-1">{actions}</div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function DeleteButton({ onDelete }: { onDelete: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      onClick={onDelete}
+      aria-label={t.delete}
+    >
+      <Trash2Icon />
+    </Button>
+  );
+}
+
+function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
+  const set = (change: Partial<Film>) =>
+    editFilm((current) => ({ ...current, ...change }));
+  const qualities: { value: QualityLevel; label: string }[] = [
+    { value: "low", label: t.qualityLow },
+    { value: "medium", label: t.qualityMedium },
+    { value: "high", label: t.qualityHigh },
+    { value: "ultra", label: t.qualityUltra },
+  ];
+  const continuityModes: { value: ContinuityMode; label: string }[] = [
+    { value: "frameChain", label: t.continuityFrameChain },
+    { value: "reference", label: t.continuityReference },
+  ];
+  const scenesSec = totalSceneSeconds(film);
+
+  return (
+    <Panel title={t.filmSettings}>
+      <TextField
+        label={t.title}
+        value={film.title}
+        onChange={(title) => set({ title })}
+      />
+      <NumberField
+        label={t.filmDuration}
+        value={film.durationSec}
+        step={1}
+        onChange={(durationSec) => set({ durationSec })}
+      />
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>
+          {withParams(t.filmScenesTotal, { seconds: scenesSec.toFixed(1) })}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={film.scenes.length === 0}
+          onClick={() => editFilm(fitFilmToScenes)}
+        >
+          {t.filmFitToScenes}
+        </Button>
+      </div>
+      <ChoiceField
+        label={t.quality}
+        value={film.quality}
+        choices={qualities}
+        onChange={(quality) => set({ quality })}
+      />
+      <ChoiceField
+        label={t.aspectRatio}
+        value={film.aspectRatio}
+        choices={choicesOf(ASPECT_RATIOS)}
+        onChange={(aspectRatio) => set({ aspectRatio })}
+      />
+      <ChoiceField
+        label={t.continuityMode}
+        value={film.continuityMode}
+        choices={continuityModes}
+        onChange={(continuityMode) => set({ continuityMode })}
+      />
+      <p className="text-xs text-muted-foreground">
+        {film.continuityMode === "reference"
+          ? t.continuityReferenceHint
+          : t.continuityFrameChainHint}
+      </p>
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <NumberField
+            label={t.seed}
+            value={film.seed}
+            step={1}
+            onChange={(seed) => set({ seed: Math.round(seed) })}
+          />
+        </div>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => set({ seed: randomSeed() })}
+          aria-label={t.seedRandom}
+        >
+          <DicesIcon />
+        </Button>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor="turbo-lora" className="text-sm">
+          {t.turboLora}
+        </Label>
+        <Switch
+          id="turbo-lora"
+          checked={film.useTurboLora}
+          onCheckedChange={(useTurboLora) => set({ useTurboLora })}
+        />
+      </div>
+      <LoraListEditor
+        label={t.filmLoras}
+        loras={film.loras}
+        onChange={(loras) => set({ loras })}
+      />
+    </Panel>
+  );
+}
+
+function SceneInspector({
+  film,
+  scene,
+  editFilm,
+}: {
+  film: Film;
+  scene: Scene;
+  editFilm: EditFilm;
+}) {
+  const select = useAppStore((state) => state.select);
+  const set = (change: Partial<Scene>) =>
+    editFilm((current) => updateScene(current, scene.id, change));
+  const characters = film.characters.filter((character) =>
+    scene.characterIds.includes(character.id),
+  );
+
+  return (
+    <Panel
+      title={t.scene}
+      actions={
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() =>
+              editFilm((current) => moveScene(current, scene.id, -1))
+            }
+            aria-label={t.moveLeft}
+          >
+            <ArrowLeftIcon />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() =>
+              editFilm((current) => moveScene(current, scene.id, 1))
+            }
+            aria-label={t.moveRight}
+          >
+            <ArrowRightIcon />
+          </Button>
+          <DeleteButton
+            onDelete={() => {
+              editFilm((current) => removeScene(current, scene.id));
+              select({ kind: "film" });
+            }}
+          />
+        </>
+      }
+    >
+      <TextField
+        label={t.title}
+        value={scene.title}
+        onChange={(title) => set({ title })}
+      />
+      <TextAreaField
+        label={t.sceneDescription}
+        value={scene.description}
+        rows={4}
+        onChange={(description) => set({ description })}
+        action={
+          <AssistButton
+            kind="scene"
+            text={scene.description}
+            onResult={(description) => set({ description })}
+          />
+        }
+      />
+      <NumberField
+        label={t.sceneDuration}
+        value={scene.durationSec}
+        onChange={(durationSec) =>
+          set({ durationSec: Math.max(1, durationSec) })
+        }
+      />
+      <ImagePicker
+        label={t.sceneStartImage}
+        imageId={scene.startImageId}
+        onChange={(startImageId) => set({ startImageId })}
+      />
+      <Field
+        label={t.characters}
+        hint={characters.length === 0 ? t.sceneCharactersHint : undefined}
+      >
+        <div className="flex flex-wrap gap-1">
+          {characters.map((character) => (
+            <span
+              key={character.id}
+              className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
+            >
+              {character.name}
+              <button
+                type="button"
+                aria-label={t.remove}
+                onClick={() =>
+                  editFilm((current) =>
+                    removeCharacterFromScene(current, scene.id, character.id),
+                  )
+                }
+              >
+                <XIcon className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      </Field>
+    </Panel>
+  );
+}
+
+function CharacterInspector({
+  film,
+  characterId,
+  editFilm,
+}: {
+  film: Film;
+  characterId: string;
+  editFilm: EditFilm;
+}) {
+  const select = useAppStore((state) => state.select);
+  const character = film.characters.find(
+    (candidate) => candidate.id === characterId,
+  );
+  if (!character) {
+    return null;
+  }
+  const set = (change: Partial<typeof character>) =>
+    editFilm((current) => updateCharacter(current, character.id, change));
+
+  return (
+    <Panel
+      title={t.character}
+      actions={
+        <DeleteButton
+          onDelete={() => {
+            editFilm((current) => removeCharacter(current, character.id));
+            select({ kind: "film" });
+          }}
+        />
+      }
+    >
+      <TextField
+        label={t.characterName}
+        value={character.name}
+        onChange={(name) => set({ name })}
+      />
+      <TextAreaField
+        label={t.characterAppearance}
+        value={character.appearance}
+        rows={4}
+        onChange={(appearance) => set({ appearance })}
+        action={
+          <AssistButton
+            kind="character appearance"
+            text={character.appearance}
+            onResult={(appearance) => set({ appearance })}
+          />
+        }
+      />
+      <TextAreaField
+        label={t.characterVoice}
+        value={character.voice}
+        rows={2}
+        onChange={(voice) => set({ voice })}
+        action={
+          <AssistButton
+            kind="voice"
+            text={character.voice}
+            onResult={(voice) => set({ voice })}
+          />
+        }
+      />
+      <TextField
+        label={t.language}
+        value={character.language}
+        placeholder="lt, en, de…"
+        onChange={(language) => set({ language })}
+      />
+      <ImagePicker
+        label={t.characterReferenceImage}
+        imageId={character.referenceImageId}
+        onChange={(referenceImageId) => set({ referenceImageId })}
+      />
+      {film.continuityMode === "frameChain" && character.referenceImageId && (
+        <p className="text-xs text-muted-foreground">
+          {t.characterImageUnusedHint}
+        </p>
+      )}
+      <LoraListEditor
+        label={t.characterLoras}
+        loras={character.loras}
+        onChange={(loras) => set({ loras })}
+      />
+    </Panel>
+  );
+}
+
+interface TrackItemInspectorProps<T> {
+  film: Film;
+  sceneId: string;
+  item: T;
+  editFilm: EditFilm;
+}
+
+function TimingFields({
+  track,
+  sceneId,
+  item,
+  editFilm,
+}: {
+  track: TrackName;
+  sceneId: string;
+  item: { id: string; startSec: number; endSec: number };
+  editFilm: EditFilm;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <NumberField
+        label={t.start}
+        value={item.startSec}
+        onChange={(startSec) =>
+          editFilm((current) =>
+            updateTrackItem(current, sceneId, track, item.id, { startSec }),
+          )
+        }
+      />
+      <NumberField
+        label={t.end}
+        value={item.endSec}
+        onChange={(endSec) =>
+          editFilm((current) =>
+            updateTrackItem(current, sceneId, track, item.id, { endSec }),
+          )
+        }
+      />
+    </div>
+  );
+}
+
+const NOBODY = "__nobody__";
+
+function DialogueInspector({
+  film,
+  sceneId,
+  item,
+  editFilm,
+}: TrackItemInspectorProps<DialogueLine>) {
+  const set = (change: Partial<DialogueLine>) =>
+    editFilm((current) =>
+      updateTrackItem(current, sceneId, "dialogueLines", item.id, change),
+    );
+  const characterChoices = film.characters.map((character) => ({
+    value: character.id,
+    label: character.name,
+  }));
+  const tooLong = item.endSec - item.startSec > MAX_DIALOGUE_SECONDS;
+
+  return (
+    <Panel
+      title={t.dialogueLine}
+      actions={
+        <DeleteButton
+          onDelete={() =>
+            editFilm((current) =>
+              removeTrackItem(current, sceneId, "dialogueLines", item.id),
+            )
+          }
+        />
+      }
+    >
+      <ChoiceField
+        label={t.dialogueSpeaker}
+        value={item.speakerId}
+        choices={characterChoices}
+        onChange={(speakerId) => set({ speakerId })}
+      />
+      <ChoiceField
+        label={t.dialogueAddressee}
+        value={item.addresseeId ?? NOBODY}
+        choices={[
+          { value: NOBODY, label: t.dialogueNobody },
+          ...characterChoices,
+        ]}
+        onChange={(addresseeId) =>
+          set({ addresseeId: addresseeId === NOBODY ? undefined : addresseeId })
+        }
+      />
+      <TextAreaField
+        label={t.dialogueText}
+        value={item.text}
+        rows={3}
+        onChange={(text) =>
+          editFilm((current) => setDialogueText(current, sceneId, item, text))
+        }
+      />
+      <TextField
+        label={t.language}
+        value={item.language}
+        placeholder="lt, en, de…"
+        onChange={(language) => set({ language })}
+      />
+      <TextField
+        label={t.dialogueTone}
+        value={item.tone}
+        onChange={(tone) => set({ tone })}
+      />
+      <TimingFields
+        track="dialogueLines"
+        sceneId={sceneId}
+        item={item}
+        editFilm={editFilm}
+      />
+      {tooLong && (
+        <div className="flex flex-col gap-2 rounded-md border border-destructive p-2 text-xs">
+          <p>
+            {withParams(t.dialogueTooLong, { seconds: MAX_DIALOGUE_SECONDS })}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            onClick={() =>
+              editFilm((current) => splitDialogueLine(current, sceneId, item))
+            }
+          >
+            <ScissorsIcon /> {t.dialogueSplit}
+          </Button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function SoundInspector({
+  sceneId,
+  item,
+  editFilm,
+}: TrackItemInspectorProps<Sound>) {
+  const set = (description: string) =>
+    editFilm((current) =>
+      updateTrackItem(current, sceneId, "sounds", item.id, { description }),
+    );
+  return (
+    <Panel
+      title={t.sound}
+      actions={
+        <DeleteButton
+          onDelete={() =>
+            editFilm((current) =>
+              removeTrackItem(current, sceneId, "sounds", item.id),
+            )
+          }
+        />
+      }
+    >
+      <TextAreaField
+        label={t.soundDescription}
+        value={item.description}
+        onChange={set}
+        action={
+          <AssistButton kind="sound" text={item.description} onResult={set} />
+        }
+      />
+      <TimingFields
+        track="sounds"
+        sceneId={sceneId}
+        item={item}
+        editFilm={editFilm}
+      />
+    </Panel>
+  );
+}
+
+function CameraInspector({
+  sceneId,
+  item,
+  editFilm,
+}: TrackItemInspectorProps<CameraMove>) {
+  const set = (change: Partial<CameraMove>) =>
+    editFilm((current) =>
+      updateTrackItem(current, sceneId, "cameraMoves", item.id, change),
+    );
+  return (
+    <Panel
+      title={t.cameraMove}
+      actions={
+        <DeleteButton
+          onDelete={() =>
+            editFilm((current) =>
+              removeTrackItem(current, sceneId, "cameraMoves", item.id),
+            )
+          }
+        />
+      }
+    >
+      <ChoiceField
+        label={t.cameraShot}
+        value={item.shotType}
+        choices={choicesOf(SHOT_TYPES)}
+        onChange={(shotType) => set({ shotType })}
+      />
+      <ChoiceField
+        label={t.cameraMovement}
+        value={item.movement}
+        choices={choicesOf(CAMERA_MOVEMENTS)}
+        onChange={(movement) => set({ movement })}
+      />
+      <TimingFields
+        track="cameraMoves"
+        sceneId={sceneId}
+        item={item}
+        editFilm={editFilm}
+      />
+    </Panel>
+  );
+}
+
+function TrackItemInspector({
+  film,
+  selection,
+  editFilm,
+}: {
+  film: Film;
+  selection: Extract<Selection, { itemId: string }>;
+  editFilm: EditFilm;
+}) {
+  const scene = film.scenes.find(
+    (candidate) => candidate.id === selection.sceneId,
+  );
+  if (!scene) {
+    return null;
+  }
+  const { sceneId, itemId } = selection;
+  switch (selection.kind) {
+    case "dialogueLines": {
+      const item = scene.dialogueLines.find((line) => line.id === itemId);
+      return item ? (
+        <DialogueInspector
+          film={film}
+          sceneId={sceneId}
+          item={item}
+          editFilm={editFilm}
+        />
+      ) : null;
+    }
+    case "sounds": {
+      const item = scene.sounds.find((sound) => sound.id === itemId);
+      return item ? (
+        <SoundInspector
+          film={film}
+          sceneId={sceneId}
+          item={item}
+          editFilm={editFilm}
+        />
+      ) : null;
+    }
+    case "cameraMoves": {
+      const item = scene.cameraMoves.find((move) => move.id === itemId);
+      return item ? (
+        <CameraInspector
+          film={film}
+          sceneId={sceneId}
+          item={item}
+          editFilm={editFilm}
+        />
+      ) : null;
+    }
+  }
+}
+
+function SelectedPanel({
+  film,
+  selection,
+  editFilm,
+}: {
+  film: Film;
+  selection: Selection;
+  editFilm: EditFilm;
+}) {
+  switch (selection.kind) {
+    case "film":
+      return <FilmInspector film={film} editFilm={editFilm} />;
+    case "scene": {
+      const scene = film.scenes.find(
+        (candidate) => candidate.id === selection.sceneId,
+      );
+      return scene ? (
+        <SceneInspector film={film} scene={scene} editFilm={editFilm} />
+      ) : (
+        <FilmInspector film={film} editFilm={editFilm} />
+      );
+    }
+    case "character":
+      return (
+        <CharacterInspector
+          film={film}
+          characterId={selection.characterId}
+          editFilm={editFilm}
+        />
+      );
+    default:
+      return (
+        <TrackItemInspector
+          film={film}
+          selection={selection}
+          editFilm={editFilm}
+        />
+      );
+  }
+}
+
+export function Inspector() {
+  const film = useAppStore((state) => state.film);
+  const selection = useAppStore((state) => state.selection);
+  const select = useAppStore((state) => state.select);
+  const editFilm = useAppStore((state) => state.editFilm);
+  if (!film) {
+    return null;
+  }
+  return (
+    <aside className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l p-4">
+      {selection.kind !== "film" && (
+        <Button
+          variant="link"
+          size="sm"
+          className="self-start px-0"
+          onClick={() => select({ kind: "film" })}
+        >
+          ← {t.filmSettings}
+        </Button>
+      )}
+      <SelectedPanel film={film} selection={selection} editFilm={editFilm} />
+    </aside>
+  );
+}
