@@ -23,5 +23,7 @@ updated: 2026-12-15
 
 ### How to apply
 - The context shape changed, so prompts saved before this change show as stale.
+- LLMs sometimes put a refusal ("I can't create a photorealistic video prompt…") in a prompt field. System prompts carry `TASK_SCOPE` (text-only film editor, non-graphic mature themes) and `ANSWER_CONTRACT` (no refusal text; give the draft unchanged). `writeSegmentPrompts` drops any answer without `overall_soundscape` and returns it in `declinedSegmentIndexes`; those Segments keep the template and the panel shows a warning toast.
+- The Assistant must only ever produce text (user requirement). `providers.ts`: `MEDIA_OR_NON_CHAT_MODEL` filters image/video/audio models out of both model lists, and `complete()` throws on such a name (an old saved model is not re-checked by the list). Gemini sends `responseModalities: ["TEXT"]`; OpenAI uses Chat Completions with no `tools`/`audio`, so it cannot make media. Answers keep text parts only.
 
 Related: [[h3-shot-rules]], [[film-style]], [[timeline-placement-snapping]]

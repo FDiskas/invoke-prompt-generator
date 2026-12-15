@@ -185,7 +185,8 @@ export function SegmentsPanel({
     }
     setBusy(true);
     try {
-      const written = await assistant.writeSegmentPrompts(
+      const { written, declinedSegmentIndexes } =
+        await assistant.writeSegmentPrompts(
         film.title,
         targets.map((resolved) => resolved.context),
       );
@@ -207,6 +208,13 @@ export function SegmentsPanel({
         }, current),
       );
       toast.success(withParams(t.segmentsWritten, { count: written.length }));
+      if (declinedSegmentIndexes.length > 0) {
+        toast.warning(
+          withParams(t.segmentsDeclined, {
+            count: declinedSegmentIndexes.length,
+          }),
+        );
+      }
     } catch (error) {
       toast.error(String(error));
     } finally {

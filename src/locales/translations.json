@@ -320,6 +320,9 @@
   "segmentStartText": {
     "en": "from text"
   },
+  "segmentsDeclined": {
+    "en": "The AI did not write {count} prompt(s). They keep the template prompt."
+  },
   "segmentsEdited": {
     "en": "edited"
   },

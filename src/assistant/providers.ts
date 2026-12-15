@@ -11,6 +11,18 @@ export interface LanguageModelClient {
   complete(model: string, request: CompletionRequest): Promise<string>;
 }
 
+/** Model names that make images, video or sound, or that do not chat: never used to write text. */
+const MEDIA_OR_NON_CHAT_MODEL =
+  /(image|imagen|dall-e|banana|sora|veo|video|audio|realtime|tts|transcribe|live|embedding|search|moderation)/;
+
+function refuseMediaModel(model: string): void {
+  if (MEDIA_OR_NON_CHAT_MODEL.test(model)) {
+    throw new Error(
+      `${model} is not a text model. Choose a text model in Settings.`,
+    );
+  }
+}
+
 async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
   const response = await fetch(url, init);
   if (!response.ok) {
@@ -23,9 +35,11 @@ async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
 }
 
 const OPENAI_BASE = "https://api.openai.com/v1";
-const OPENAI_TEXT_MODEL = /^(gpt-|o\d|chatgpt-)/;
-const OPENAI_NON_TEXT =
-  /(audio|realtime|tts|transcribe|image|embedding|search|moderation)/;
+const OPENAI_CHAT_MODEL = /^(gpt-|o\d|chatgpt-)/;
+
+export function isOpenAiTextModel(model: string): boolean {
+  return OPENAI_CHAT_MODEL.test(model) && !MEDIA_OR_NON_CHAT_MODEL.test(model);
+}
 
 const openAiModelsSchema = z.object({
   data: z.array(z.object({ id: z.string() })),
@@ -46,11 +60,13 @@ export class OpenAiClient implements LanguageModelClient {
     return openAiModelsSchema
       .parse(json)
       .data.map((model) => model.id)
-      .filter((id) => OPENAI_TEXT_MODEL.test(id) && !OPENAI_NON_TEXT.test(id))
+      .filter(isOpenAiTextModel)
       .sort();
   }
 
+  /** Chat Completions without `tools` or `audio` can only answer with text. */
   async complete(model: string, request: CompletionRequest): Promise<string> {
+    refuseMediaModel(model);
     const json = await fetchJson(`${OPENAI_BASE}/chat/completions`, {
       method: "POST",
       headers: { ...this.headers(), "Content-Type": "application/json" },
@@ -75,6 +91,10 @@ export class OpenAiClient implements LanguageModelClient {
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const GEMINI_PAGE_SIZE = 1000;
+
+export function isGeminiTextModel(model: string): boolean {
+  return !MEDIA_OR_NON_CHAT_MODEL.test(model);
+}
 
 const geminiModelsSchema = z.object({
   models: z.array(
@@ -110,10 +130,12 @@ export class GeminiClient implements LanguageModelClient {
         model.supportedGenerationMethods.includes("generateContent"),
       )
       .map((model) => model.name.replace(/^models\//, ""))
+      .filter(isGeminiTextModel)
       .sort();
   }
 
   async complete(model: string, request: CompletionRequest): Promise<string> {
+    refuseMediaModel(model);
     const json = await fetchJson(
       `${GEMINI_BASE}/models/${encodeURIComponent(model)}:generateContent`,
       {
@@ -122,9 +144,12 @@ export class GeminiClient implements LanguageModelClient {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: request.system }] },
           contents: [{ role: "user", parts: [{ text: request.user }] }],
-          ...(request.expectJson
-            ? { generationConfig: { responseMimeType: "application/json" } }
-            : {}),
+          generationConfig: {
+            responseModalities: ["TEXT"],
+            ...(request.expectJson
+              ? { responseMimeType: "application/json" }
+              : {}),
+          },
         }),
       },
     );

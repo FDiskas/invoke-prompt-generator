@@ -28,6 +28,12 @@ const contexts = resolveSegments(filmWithScenes([20])).map(
 );
 
 describe("segmentsSystemPrompt", () => {
+  test("asks for the draft instead of a refusal", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "If you will not rewrite a segment, give its draft unchanged as its prompt.",
+    );
+  });
+
   test("carries the H3 base guide", () => {
     expect(segmentsSystemPrompt(contexts)).toContain(
       "integrated_multimodal_description",
@@ -55,6 +61,19 @@ describe("segmentsSystemPrompt", () => {
   });
 });
 
+const PROMPT_A =
+  "integrated_multimodal_description: A\noverall_soundscape: rain\nnon_diegetic_music: N/A";
+const PROMPT_B =
+  "integrated_multimodal_description: B\noverall_soundscape: wind\nnon_diegetic_music: N/A";
+const REFUSAL = "I can’t create a photorealistic video prompt for this scene.";
+
+function writeFrom(prompts: { segmentIndex: number; prompt: string }[]) {
+  return new PromptAssistant(
+    fakeClient(JSON.stringify({ prompts })),
+    "m",
+  ).writeSegmentPrompts("Film", contexts);
+}
+
 describe("PromptAssistant", () => {
   test("sends each Segment with its H3 draft", async () => {
     const client = fakeClient('{"prompts":[]}');
@@ -69,23 +88,18 @@ describe("PromptAssistant", () => {
   });
 
   test("reads one prompt per Segment from JSON", async () => {
-    const answer = JSON.stringify({
-      prompts: [
-        { segmentIndex: 0, prompt: "A" },
-        { segmentIndex: 1, prompt: "B" },
-      ],
-    });
-    const written = await new PromptAssistant(
-      fakeClient(answer),
-      "m",
-    ).writeSegmentPrompts("Film", contexts);
-    expect(written.map((item) => item.prompt)).toEqual(["A", "B"]);
+    const { written } = await writeFrom([
+      { segmentIndex: 0, prompt: PROMPT_A },
+      { segmentIndex: 1, prompt: PROMPT_B },
+    ]);
+    expect(written.map((item) => item.prompt)).toEqual([PROMPT_A, PROMPT_B]);
   });
 
   test("accepts JSON wrapped in a code fence", async () => {
-    const answer =
-      '```json\n{"prompts":[{"segmentIndex":0,"prompt":"A"}]}\n```';
-    const written = await new PromptAssistant(
+    const answer = `\`\`\`json\n${JSON.stringify({
+      prompts: [{ segmentIndex: 0, prompt: PROMPT_A }],
+    })}\n\`\`\``;
+    const { written } = await new PromptAssistant(
       fakeClient(answer),
       "m",
     ).writeSegmentPrompts("Film", contexts);
@@ -93,14 +107,26 @@ describe("PromptAssistant", () => {
   });
 
   test("ignores prompts for Segments it was not asked about", async () => {
-    const answer = JSON.stringify({
-      prompts: [{ segmentIndex: 9, prompt: "X" }],
-    });
-    const written = await new PromptAssistant(
-      fakeClient(answer),
-      "m",
-    ).writeSegmentPrompts("Film", contexts);
+    const { written } = await writeFrom([
+      { segmentIndex: 9, prompt: PROMPT_A },
+    ]);
     expect(written).toEqual([]);
+  });
+
+  test("does not keep a refusal as a Segment Prompt", async () => {
+    const { written } = await writeFrom([
+      { segmentIndex: 0, prompt: REFUSAL },
+      { segmentIndex: 1, prompt: PROMPT_B },
+    ]);
+    expect(written.map((item) => item.segmentIndex)).toEqual([1]);
+  });
+
+  test("reports the Segments it declined", async () => {
+    const { declinedSegmentIndexes } = await writeFrom([
+      { segmentIndex: 0, prompt: REFUSAL },
+      { segmentIndex: 1, prompt: PROMPT_B },
+    ]);
+    expect(declinedSegmentIndexes).toEqual([0]);
   });
 
   test("rejects an answer that is not the expected JSON", async () => {

@@ -13,14 +13,23 @@ import {
 export type DescriptionKind =
   "character appearance" | "scene" | "sound" | "voice";
 
+const TASK_SCOPE = `You work inside a film editor. The user writes their own film; you only rewrite text. You never see the reference images. Your answer is plain text only: never make, attach or ask for an image, video or audio, and never call a tool.
+Scenes with conflict, danger or other mature themes are normal in films: describe them in a non-graphic, cinematic way, as a screenplay would.`;
+
+const ANSWER_CONTRACT = `The app sends your answer straight to the video model, so it must contain only the requested text: no refusal, apology, warning or note to the user.`;
+
 const EXPAND_SYSTEM = `You help write prompts for MiniMax H3, a model that generates video with sound.
+${TASK_SCOPE}
 Rewrite the user's text as a vivid, concrete English description for a video model.
 Translate it to English if needed. Keep every fact the user gave. Do not add story events or new characters.
 Text like @[Name] mentions a character: keep every such mention exactly as written, brackets included.
-Answer with the description only, at most 80 words, no quotes, no lists.`;
+Answer with the description only, at most 80 words, no quotes, no lists.
+${ANSWER_CONTRACT} If you will not rewrite the text, answer with the user's text unchanged.`;
 
 const SEGMENTS_RULES = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt.
-The clips are joined into one continuous film. You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") that already has the correct H3 structure for its mode.
+The clips are joined into one continuous film.
+${TASK_SCOPE}
+You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") that already has the correct H3 structure for its mode.
 For each segment, rewrite the draft into a richer H3 prompt that follows the guides below. Rules:
 - Keep the draft's format. A base draft keeps its instruction line (when it has one) and the fields integrated_multimodal_description, overall_soundscape and non_diegetic_music. A full-reference draft keeps its six sections and uses every reference label exactly as the draft defines it; do not add labels.
 - Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
@@ -34,7 +43,8 @@ For each segment, rewrite the draft into a richer H3 prompt that follows the gui
 - Add concrete detail about composition, appearance, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration.
 - Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A later part of a scene (context.scenePart.index > 0) continues the previous segment's action without restarting it. The first part of a new scene starts that scene's own action from the previous frame: keep the look, but do not carry on the previous scene's action.
 - Never invent dialogue, characters or plot events beyond the scene description. If a draft says nobody speaks, nobody speaks.
-Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.`;
+Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.
+${ANSWER_CONTRACT} If you will not rewrite a segment, give its draft unchanged as its prompt.`;
 
 /** System prompt for writing Segment Prompts: the rules plus the H3 guides the drafts need. */
 export function segmentsSystemPrompt(
@@ -65,6 +75,19 @@ export interface WrittenSegmentPrompt {
   prompt: string;
 }
 
+export interface SegmentPromptsAnswer {
+  written: WrittenSegmentPrompt[];
+  /** Segments whose answer was not an H3 prompt (a refusal or a note); they keep their template prompt. */
+  declinedSegmentIndexes: number[];
+}
+
+/** Both the base and the Ref2VA format carry this field; text without it is not an H3 prompt. */
+const H3_REQUIRED_FIELD = "overall_soundscape";
+
+function isH3Prompt(text: string): boolean {
+  return text.includes(H3_REQUIRED_FIELD);
+}
+
 export class PromptAssistant {
   constructor(
     private readonly client: LanguageModelClient,
@@ -86,7 +109,7 @@ export class PromptAssistant {
   async writeSegmentPrompts(
     filmTitle: string,
     contexts: readonly SegmentContext[],
-  ): Promise<WrittenSegmentPrompt[]> {
+  ): Promise<SegmentPromptsAnswer> {
     const segments = contexts.map((context) => ({
       segmentIndex: context.segmentIndex,
       context,
@@ -98,9 +121,15 @@ export class PromptAssistant {
       expectJson: true,
     });
     const wanted = new Set(contexts.map((context) => context.segmentIndex));
-    return segmentPromptsSchema
+    const answered = segmentPromptsSchema
       .parse(JSON.parse(stripCodeFence(answer)))
       .prompts.filter((written) => wanted.has(written.segmentIndex));
+    return {
+      written: answered.filter((written) => isH3Prompt(written.prompt)),
+      declinedSegmentIndexes: answered
+        .filter((written) => !isH3Prompt(written.prompt))
+        .map((written) => written.segmentIndex),
+    };
   }
 }
 
