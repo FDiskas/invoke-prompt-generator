@@ -190,6 +190,28 @@ describe("Scene transitions in Segments", () => {
     expect(deriveSegments(film)[1]?.start).toBe("previousSegment");
   });
 
+  test("a late dialogue end does not leave a tiny tail Segment", () => {
+    const base = withCharacter(filmWithScenes([15]), "Jonas");
+    const speaker = base.characters[0]?.id ?? "";
+    const film = updateScene(base, 0, {
+      dialogueLines: [
+        {
+          id: "line-1",
+          startSec: 9,
+          endSec: 13,
+          speakerId: speaker,
+          text: "Labas",
+          language: "lt",
+          tone: "neutral",
+        },
+      ],
+    });
+    const lengths = deriveSegments(film).map(
+      (segment) => segment.frameCount,
+    );
+    expect(lengths).toEqual([180, 180]);
+  });
+
   test("transitions do not change the Film length", () => {
     const film = updateScene(filmWithScenes([47.3, 61.9, 70.8]), 1, {
       transition: { kind: "fadeThroughBlack", durationSec: 1 },

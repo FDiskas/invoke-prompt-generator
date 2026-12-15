@@ -34,14 +34,16 @@ const SEGMENTS_TASK = `=== Your task ===
 You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") in the correct H3 format. Extend each draft: keep its text and add detail to it. Never write a new text in its place.
 
 1. The user's words stay. Keep word for word:
-- The scene description (context.sceneDescription), the backbone of its scene: every sentence, in its order. Translate a sentence that is not in English faithfully, with all its meaning. Never paraphrase, summarize, shorten, merge or replace these sentences: put your detail in new sentences before, between and after them. Name each @[Name] mention as the draft names that character (the name, or its <Subject N> label).
+- The scene description sentences the draft carries for this segment, in their order. The draft already holds only this segment's share of context.sceneDescription; never pull in sentences from other parts of the scene. Translate a sentence that is not in English faithfully, with all its meaning. Never paraphrase, summarize, shorten, merge or replace these sentences: put your detail in new sentences before, between and after them. Name each @[Name] mention as the draft names that character (the name, or its <Subject N> label).
 - Each character's appearance text (context.characters), in every segment where the character appears, in the same words every time: face, hair, age, body build, height and clothing. Characters keep their identity only through this text.
 - The style: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
 - The format: a base draft's instruction line (when it has one) and its fields integrated_multimodal_description, overall_soundscape and non_diegetic_music; a full-reference draft's six sections and its reference labels, with no new labels; every [Shot N] and its cut time, every speaker ID and every <d>[Language] ...</d> block.
 
 2. Time.
 - Nothing happens, is said or sounds after context.durationSec seconds.
-- A scene with several segments (context.scenePart.count > 1): split its description sentences over them by time. Part 0 starts the action; each later part continues from where the previous part ended and repeats no sentence.
+- A scene with several segments (context.scenePart.count > 1): this segment covers context.sceneStartSec to context.sceneEndSec of the scene. Keep the draft's framing of where the action stands (opening, middle or final part, earlier beats done, later beats not yet). Part 0 starts the action and does not complete it; each later part continues from where the previous part ended and repeats no earlier beat.
+- Keep every "At MM:SS.mmm" time the draft gives dialogue, sound events and camera moves; added detail must respect those times.
+- When the draft says ambience or music continues from the previous clip without restarting, keep that wording: the same track continues mid-phrase at every join.
 - The first part of a new scene starts that scene's own action from the previous frame: keep the look, not the previous scene's action.
 - When the draft says a line continues across the cut, mark both connecting points with <scenetrans> as the guide says, keeping every word of the line.
 

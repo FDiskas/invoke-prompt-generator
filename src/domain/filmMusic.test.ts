@@ -56,10 +56,13 @@ describe("Film music", () => {
     const prompts = resolveSegments(filmWithMusic(0).film).map(
       (resolved) => resolved.prompt,
     );
+    expect(prompts[0]).toContain("non_diegetic_music: Slow string quartet.");
     expect(
-      prompts.every((prompt) =>
-        prompt.includes("non_diegetic_music: Slow string quartet."),
-      ),
+      prompts
+        .slice(1)
+        .every((prompt) =>
+          prompt.includes("The same music continues from the previous clip"),
+        ),
     ).toBe(true);
   });
 });
