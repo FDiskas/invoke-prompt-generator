@@ -1,6 +1,12 @@
 # Film Scene Builder
 
+![Film Scene Builder](https://invoke.coders.lt/og-image.png)
+
+**Try it: [invoke.coders.lt](https://invoke.coders.lt/)** — free, runs in your browser, no account. Your films stay in your browser.
+
 Browser app to build a Film on a timeline (scenes, characters, dialogue, sounds, camera moves, start images) and export it as one **Invoke Community Edition v7** workflow that renders it with **MiniMax H3** as seamless segments with sound.
+
+New here? Open the app and click **Open the example film** to explore a ready-made 30 second film, then export its workflow and render it in Invoke.
 
 - Plan and requirements: [docs/PLAN.md](docs/PLAN.md)
 - Domain terms: [GLOSSARY.md](GLOSSARY.md)
@@ -13,7 +19,6 @@ bun install     # install dependencies
 bun dev         # dev server with hot reload
 bun test        # unit tests
 bun check       # type check
-bun fmt         # format
 bun run build   # production build into dist/
 ```
 
@@ -21,7 +26,7 @@ bun run build   # production build into dist/
 
 - `/` is the landing page ([src/index.html](src/index.html), [src/landing/](src/landing/)). `bun run build` prerenders it into `dist/index.html`, and the browser hydrates it on load.
 - `/app/` is the editor ([src/app/index.html](src/app/index.html)), rendered only in the browser.
-- The build also writes `robots.txt` and `llms.txt`. Set `SITE_URL` (for example `SITE_URL=https://films.example.com/ bun run build`) to add the canonical link, `og:url`, `sitemap.xml` and absolute URLs in `llms.txt`.
+- The build also writes `robots.txt`, `llms.txt`, `sitemap.xml` and the `og-image.png` social preview (drawn by the build, no image files in git). `SITE_URL` (for example `SITE_URL=https://films.example.com/ bun run build`) sets the canonical link, `og:url`, `og:image` and absolute URLs in `llms.txt`; without it those tags are left out.
 - Landing page text lives in `src/locales/translations.json` (`landing*` keys). The page, its JSON-LD and `llms.txt` use the same text.
 
 ## Offline use and updates (PWA)
@@ -41,7 +46,7 @@ The [Dockerfile](Dockerfile) runs `bun run verify` (type check and tests) and `b
 In Dokploy:
 
 1. Create an application with build type **Dockerfile**.
-2. Under build arguments, set `SITE_URL=https://<your-domain>/` (it adds the canonical link and `sitemap.xml`).
+2. The Dockerfile defaults `SITE_URL` to `https://invoke.coders.lt/`. For another domain, set the build argument `SITE_URL=https://<your-domain>/` (it sets the canonical link, `sitemap.xml` and social preview URLs).
 3. Add the domain with container port `8080` and HTTPS on. Traefik terminates TLS; nginx only serves files.
 
 nginx files:
@@ -82,3 +87,7 @@ Without a connection, export still works: you pick the LoRAs and images in the I
 4. Run it. Each segment appears in the gallery; the node labelled **Film** is the joined result.
 
 Data (films, images, API keys) is stored in this browser's IndexedDB. Catalog export never includes API keys or Invoke IDs.
+
+## License
+
+[MIT](LICENSE)

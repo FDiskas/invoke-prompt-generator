@@ -109,6 +109,7 @@ export function CatalogView({
 }) {
   const films = useAppStore((state) => state.films);
   const createFilm = useAppStore((state) => state.createFilm);
+  const createExampleFilm = useAppStore((state) => state.createExampleFilm);
   const openFilm = useAppStore((state) => state.openFilm);
   const removeFilm = useAppStore((state) => state.removeFilm);
   const refreshCatalog = useAppStore((state) => state.refreshCatalog);
@@ -208,7 +209,12 @@ export function CatalogView({
         </form>
 
         {films.length === 0 ? (
-          <p className="text-muted-foreground">{t.catalogEmpty}</p>
+          <div className="flex flex-col items-start gap-3">
+            <p className="text-muted-foreground">{t.catalogEmpty}</p>
+            <Button variant="outline" onClick={() => void createExampleFilm()}>
+              <FilmIcon /> {t.catalogExampleFilm}
+            </Button>
+          </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {films.map((film) => (

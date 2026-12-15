@@ -42,7 +42,10 @@
     "en": "\"{title}\" deleted."
   },
   "catalogEmpty": {
-    "en": "Your catalog is empty. Create a film or import a catalog file."
+    "en": "Your catalog is empty. Create a film, open the example film, or import a catalog file."
+  },
+  "catalogExampleFilm": {
+    "en": "Open the example film"
   },
   "catalogExportAll": {
     "en": "Export all"
