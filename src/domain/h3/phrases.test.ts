@@ -5,6 +5,7 @@ import {
   inSentence,
   spokenText,
   timestamp,
+  tonePhrase,
   voicePhrase,
 } from "./phrases";
 
@@ -77,5 +78,13 @@ describe("text helpers", () => {
 
   test("a voice that starts with a vowel takes an", () => {
     expect(voicePhrase("airy voice")).toBe("an airy voice");
+  });
+
+  test("a tone that starts with a vowel takes an", () => {
+    expect(tonePhrase("annoyed")).toBe("an annoyed tone");
+  });
+
+  test("a tone that already names the tone is kept", () => {
+    expect(tonePhrase("a calm tone")).toBe("a calm tone");
   });
 });

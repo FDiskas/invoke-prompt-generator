@@ -24,6 +24,9 @@ The clips are joined into one continuous film. You get a JSON list of segments. 
 For each segment, rewrite the draft into a richer H3 prompt that follows the guides below. Rules:
 - Keep the draft's format. A base draft keeps its instruction line (when it has one) and the fields integrated_multimodal_description, overall_soundscape and non_diegetic_music. A full-reference draft keeps its six sections and uses every reference label exactly as the draft defines it; do not add labels.
 - Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
+- Fit everything into the clip: no action, line or sound after context.durationSec seconds.
+- When the draft says a line continues across the cut, mark both connecting points with <scenetrans> as the guide says, keeping every word of the line.
+- Write everything outside <d> blocks in English: translate tones, sound and music descriptions, appearance and scene text that the user wrote in another language. Use the same translation of an appearance in every segment.
 - Keep the style word for word: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
 - The scene description (context.sceneDescription) is the backbone of its scene. Every action, mood and detail it states must appear in the prompts of that scene, in its order, in English. When the scene has several segments (context.scenePart.count > 1), split its action over them by time: part 0 starts it, each later part continues from where the previous part ended and does not repeat it. Add detail around it; never drop or contradict it.
 - In context.sceneDescription, @[Name] mentions a character. The draft already writes each mention as that character is named in the draft (the name, or its <Subject N> label); keep that naming.

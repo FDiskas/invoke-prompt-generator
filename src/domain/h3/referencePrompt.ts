@@ -4,9 +4,7 @@ import {
   type CharacterNaming,
   describeShots,
   opensNextScene,
-  sceneAction,
   shotOneFraming,
-  shotOneOpening,
   soundscape,
 } from "./shotText";
 import { capitalized, inSentence } from "./phrases";
@@ -39,7 +37,7 @@ const VIDEO_TEXT: Record<
     retention:
       "<Video 1> (previous scene): fully_preserved - the characters' look, clothing and the lighting continue from its last frame; the action is new.",
     audioRetention:
-      "<Audio 1>: reference - the ambience and music continue with the same sound, without copying the signal.",
+      "<Audio 1>: weak_reference - only the general sound texture is kept; the new scene has its own ambience.",
   },
   continuity: {
     definition:
@@ -192,11 +190,8 @@ export function buildReferencePrompt(
   context: SegmentContext,
   labels: ReferenceLabels,
 ): string {
-  const opening = shotOneOpening(
-    capitalized(shotOneFraming(context)),
-    keyframeAnchor(labels),
-    sceneAction(context, naming(labels)),
-  );
+  const framing = capitalized(shotOneFraming(context));
+  const opening = `${framing}${keyframeAnchor(labels)}`;
   const shots = describeShots({ context, naming: naming(labels), opening });
   const style = context.style
     ? [`The target video is in this style: ${context.style}.`]

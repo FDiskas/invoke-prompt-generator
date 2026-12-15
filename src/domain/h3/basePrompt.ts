@@ -5,9 +5,7 @@ import {
   type CharacterNaming,
   describeShots,
   opensNextScene,
-  sceneAction,
   shotOneFraming,
-  shotOneOpening,
   soundscape,
 } from "./shotText";
 
@@ -39,11 +37,7 @@ export function buildBasePrompt(context: SegmentContext): string {
   const styled = context.style
     ? `${context.style}, ${framing}`
     : capitalized(framing);
-  const opening = shotOneOpening(
-    styled,
-    keyframeAnchor(context),
-    sceneAction(context, BY_NAME),
-  );
+  const opening = `${styled}${keyframeAnchor(context)}`;
   const description = describeShots({ context, naming: BY_NAME, opening }).join(
     " ",
   );

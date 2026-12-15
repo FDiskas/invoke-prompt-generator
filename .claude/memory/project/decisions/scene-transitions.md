@@ -3,13 +3,14 @@ name: scene-transitions
 description: Scene Transition (seamless/cut/crossfade/fade through black) per Scene; concat nodes per run of equal joins; overlap rules
 keywords: [transition, video_concat, crossfade, cut, fade through black, head overlap, segment join]
 source: user request 2026-12-14 (transitions between scenes)
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 ### Rule / Fact
 - `scene.transition` (optional `{kind, durationSec}`) sets how the Scene joins the previous one; undefined = seamless (4-frame crossfade, same as inside a Scene). First Scene shows no control.
 - `src/domain/sceneTransition.ts`: `sceneJoin` → `ClipJoin {transition, frames}` with Invoke names; length clamped to 2–24 frames, default 0.5 s.
 - `Segment.join` holds each clip's join. `headOverlapFrames` = crossfade frames only; cut and fade_through_black keep the sum of clip lengths. A long crossfade shortens the Scene's first span (`findSegmentBoundaries(scene, firstSpanMaxFrames)`) to stay within 345 frames.
+- A `cut` into a Scene gives its first Segment `start: "text"` (`segmentStart` in `segmentation.ts`): no I2VA from the previous last frame, else the cut looks like a continuation. In reference mode the previous tail stays as `<Video 1>` `continuity` (weak) for identity. Other transitions still start from the previous frame. Decided by the user 2026-12-15.
 - `workflowBuilder.joinRuns`: one `video_concat` per run of equal joins, chained in order; last node is "Film" (not intermediate), earlier ones "Film part N". All-seamless Films keep a single node.
 
 ### Why

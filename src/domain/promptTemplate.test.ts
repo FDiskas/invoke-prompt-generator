@@ -112,6 +112,75 @@ describe("H3 base prompt", () => {
     );
   });
 
+  test("a tone that starts with a vowel takes an", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({ dialogueLines: [line("Jonas", 1, { tone: "angry" })] }),
+    );
+    expect(prompt).toContain("Jonas (S1) says in an angry tone:");
+  });
+
+  test("a cut names the Character who speaks in the new shot", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(3, { shotType: "close-up" })],
+        dialogueLines: [line("Jonas", 4)],
+      }),
+    );
+    expect(prompt).toContain("the camera cuts to a close-up of Jonas.");
+  });
+
+  test("Characters are introduced before the Scene's action", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sceneDescription: "@[Jonas] opens the door",
+        characters: [character("Jonas", { appearance: "grey coat" })],
+      }),
+    );
+    expect(prompt).toContain(
+      "Jonas, grey coat, is in the scene. Jonas opens the door.",
+    );
+  });
+
+  test("a line spoken across a cut continues across it", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(3, { shotType: "close-up" })],
+        dialogueLines: [line("Jonas", 2, { toSec: 4 })],
+      }),
+    );
+    expect(prompt).toContain(
+      "</d> The line continues seamlessly across the cut. [Shot 2]",
+    );
+  });
+
+  test("the next shot carries the voice of a line spoken across the cut", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(3, { shotType: "close-up" })],
+        dialogueLines: [line("Jonas", 2, { toSec: 4 })],
+      }),
+    );
+    expect(prompt).toContain(
+      "The voice of Jonas (S1) carries over from the previous shot.",
+    );
+  });
+
+  test("a short sound is heard in the shot where it starts", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sounds: [
+          {
+            fromSec: 4,
+            toSec: 5,
+            description: "a door slams",
+            kind: "ambient",
+          },
+        ],
+      }),
+    );
+    expect(prompt).toContain("A sound is heard: a door slams.");
+  });
+
   test("the voice is named at the first line of a speaker only", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({
@@ -311,6 +380,14 @@ describe("a new Scene that starts from the previous Scene's last frame", () => {
       buildTemplatePrompt({ ...nextScene, continuityMode: "reference" }),
     ).toContain(
       "[video continuation + audio reference] The target video starts the next scene from the end of <Video 1>.",
+    );
+  });
+
+  test("the Ref2VA prompt does not carry the previous scene's ambience", () => {
+    expect(
+      buildTemplatePrompt({ ...nextScene, continuityMode: "reference" }),
+    ).toContain(
+      "<Audio 1>: weak_reference - only the general sound texture is kept; the new scene has its own ambience.",
     );
   });
 

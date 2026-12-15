@@ -17,7 +17,7 @@ One uninterrupted clip that MiniMax H3 generates in a single run, at most ~14.4 
 _Avoid_: Chunk, part, clip
 
 **Scene Transition**:
-How a Scene joins the previous one in the final Film: seamless (the invisible join used inside a Scene), cut, crossfade or fade through black, with a length for the last two. Invoke's Concatenate Videos node makes it.
+How a Scene joins the previous one in the final Film: seamless (the invisible join used inside a Scene), cut, crossfade or fade through black, with a length for the last two. Invoke's Concatenate Videos node makes it. A cut does not start the Scene from the previous Segment's last frame.
 _Avoid_: Effect, wipe, join
 
 **Segment Boundary**:

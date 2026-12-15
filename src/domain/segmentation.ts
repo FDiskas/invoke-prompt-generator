@@ -84,7 +84,7 @@ export function deriveSegments(film: Film): Segment[] {
         ...(join ? { join } : {}),
         headOverlapFrames,
         generatedFrames: snapUpToFrameGrid(frameCount + headOverlapFrames),
-        start: segmentStart(scene, index, spanIndex),
+        start: segmentStart(scene, spanIndex, join),
         scenePart: { index: spanIndex, count: spans.length },
         characterIds: [...scene.characterIds],
         dialogueLines: clipItems(scene.dialogueLines, span),
@@ -103,15 +103,19 @@ function firstSpanMaxFrames(join: ClipJoin | undefined): number {
   return Math.min(MAX_SEGMENT_FRAMES, MAX_GENERATED_FRAMES - overlap);
 }
 
+/**
+ * Where a Segment's first frame comes from. A Segment with no join opens the Film; a cut into a
+ * Scene must look like a cut, so neither starts from the previous clip's last frame.
+ */
 function segmentStart(
   scene: Scene,
-  segmentIndex: number,
   spanIndex: number,
+  join: ClipJoin | undefined,
 ): SegmentStart {
   if (spanIndex === 0 && scene.startImageId) {
     return "sceneImage";
   }
-  return segmentIndex === 0 ? "text" : "previousSegment";
+  return join && join.transition !== "cut" ? "previousSegment" : "text";
 }
 
 function toFrameSpan(item: TimedItem): FrameSpan {

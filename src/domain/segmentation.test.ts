@@ -169,6 +169,27 @@ describe("Scene transitions in Segments", () => {
     ).toBe(true);
   });
 
+  test("a cut into a Scene starts from text, not from the previous frame", () => {
+    const film = updateScene(filmWithScenes([5, 5]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(deriveSegments(film)[1]?.start).toBe("text");
+  });
+
+  test("a later part of a Scene after a cut still continues its previous part", () => {
+    const film = updateScene(filmWithScenes([5, 30]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(deriveSegments(film)[2]?.start).toBe("previousSegment");
+  });
+
+  test("a fade through black into a Scene starts from the previous frame", () => {
+    const film = updateScene(filmWithScenes([5, 5]), 1, {
+      transition: { kind: "fadeThroughBlack", durationSec: 1 },
+    });
+    expect(deriveSegments(film)[1]?.start).toBe("previousSegment");
+  });
+
   test("transitions do not change the Film length", () => {
     const film = updateScene(filmWithScenes([47.3, 61.9, 70.8]), 1, {
       transition: { kind: "fadeThroughBlack", durationSec: 1 },

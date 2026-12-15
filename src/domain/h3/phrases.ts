@@ -111,14 +111,24 @@ export function spokenText(text: string): string {
   return !trimmed || /[.!?…"»”]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-/** "deep, raspy" becomes "a deep, raspy voice"; text that names the voice is kept. */
-export function voicePhrase(voice: string): string {
-  const described = voice
+/** User text with the noun added when missing and the right article: "deep" → "a deep voice". */
+function nounPhrase(text: string, noun: string): string {
+  const described = text
     .trim()
     .replace(/[.\s]+$/, "")
     .replace(/^(a|an)\s+/i, "");
-  const withNoun = /\bvoice\b/i.test(described)
+  const withNoun = new RegExp(`\\b${noun}\\b`, "i").test(described)
     ? described
-    : `${described} voice`;
+    : `${described} ${noun}`;
   return `${/^[aeiou]/i.test(withNoun) ? "an" : "a"} ${withNoun}`;
+}
+
+/** "deep, raspy" becomes "a deep, raspy voice"; text that names the voice is kept. */
+export function voicePhrase(voice: string): string {
+  return nounPhrase(voice, "voice");
+}
+
+/** "annoyed" becomes "an annoyed tone"; text that names the tone is kept. */
+export function tonePhrase(tone: string): string {
+  return nounPhrase(tone, "tone");
 }

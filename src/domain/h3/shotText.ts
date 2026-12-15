@@ -7,12 +7,14 @@ import {
   shotPhrase,
   spokenText,
   timestamp,
+  tonePhrase,
   voicePhrase,
 } from "./phrases";
 import { type PlannedShot, planShots } from "./shotPlan";
 
 type Character = SegmentContext["characters"][number];
 type DialogueLine = SegmentContext["dialogueLines"][number];
+type Sound = SegmentContext["sounds"][number];
 
 /** How a prompt format names Characters: by name, or by reference label. */
 export interface CharacterNaming {
@@ -64,13 +66,40 @@ function describeLine(
   const voiced =
     isFirst && voice?.trim() ? `, with ${voicePhrase(voice)},` : "";
   const tone =
-    line.tone && line.tone !== "neutral" ? ` in a ${line.tone} tone` : "";
+    line.tone.trim() && line.tone !== "neutral"
+      ? ` in ${tonePhrase(line.tone)}`
+      : "";
   const words = `<d>[${line.language}] ${spokenText(line.text)}</d>`;
   if (line.voiceover) {
     return `${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;
   }
   const addressee = line.addressee ? ` to ${naming.refer(line.addressee)}` : "";
   return `${speaker} (${id})${voiced} says${addressee}${tone}: ${words}`;
+}
+
+/** A line still spoken at the cut: H3 must keep the voice running into the next shot. */
+function describeLineInShot(
+  writing: ShotWriting,
+  shot: PlannedShot,
+  line: DialogueLine,
+): string {
+  const crossesCut = line.toSec > shot.endSec;
+  return crossesCut
+    ? `${describeLine(writing, line)} The line continues seamlessly across the cut.`
+    : describeLine(writing, line);
+}
+
+function describeCarriedLine(
+  { naming, speakers }: ShotWriting,
+  line: DialogueLine,
+): string {
+  const { id } = speakers.idOf(line.speaker);
+  return `The voice of ${naming.refer(line.speaker)} (${id}) carries over from the previous shot.`;
+}
+
+function describeSoundEvent(sound: Sound): string {
+  const heard = inSentence(sound.description);
+  return heard ? `A sound is heard: ${heard}.` : "";
 }
 
 function describeMotions(shot: PlannedShot): string[] {
@@ -80,18 +109,58 @@ function describeMotions(shot: PlannedShot): string[] {
   );
 }
 
-function shotHeading(shot: PlannedShot, opening: string): string {
-  if (shot.number === 1) {
-    return `[Shot 1] ${opening}`;
-  }
-  const framing = shotPhrase(shot.shotType) ?? "a new angle";
-  return `[Shot ${shot.number}] At ${timestamp(shot.startSec)}, the camera cuts to ${framing}.`;
+/** Who a cut shows: the first Character speaking on screen in the new shot, if any. */
+function cutSubject(naming: CharacterNaming, shot: PlannedShot): string {
+  const speaker = shot.dialogueLines.find((line) => !line.voiceover)?.speaker;
+  return speaker ? ` of ${naming.refer(speaker)}` : "";
+}
+
+function cutHeading(naming: CharacterNaming, shot: PlannedShot): string {
+  const framing = shotPhrase(shot.shotType);
+  const target = framing
+    ? `${framing}${cutSubject(naming, shot)}`
+    : "a new angle";
+  return `[Shot ${shot.number}] At ${timestamp(shot.startSec)}, the camera cuts to ${target}.`;
+}
+
+/** [Shot 1] establishes the look and the cast before the Scene's action starts. */
+function shotOneOpening(writing: ShotWriting, opening: string): string[] {
+  const { context, naming } = writing;
+  return [
+    `[Shot 1] ${opening}`,
+    ...context.characters.map((character) =>
+      introduceCharacter(naming, character),
+    ),
+    sceneAction(context, naming),
+  ];
+}
+
+function describeShot(
+  writing: ShotWriting,
+  shot: PlannedShot,
+  opening: string,
+): string {
+  const heading =
+    shot.number === 1
+      ? shotOneOpening(writing, opening)
+      : [cutHeading(writing.naming, shot)];
+  return [
+    ...heading,
+    ...shot.carriedLines.map((line) => describeCarriedLine(writing, line)),
+    ...describeMotions(shot),
+    ...shot.soundEvents.map(describeSoundEvent),
+    ...shot.dialogueLines.map((line) =>
+      describeLineInShot(writing, shot, line),
+    ),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export interface ShotsRequest {
   context: SegmentContext;
   naming: CharacterNaming;
-  /** Text right after "[Shot 1]": style, framing, setting and keyframe anchor. */
+  /** Text right after "[Shot 1]": style, framing and keyframe anchor. */
   opening: string;
 }
 
@@ -103,16 +172,7 @@ export function describeShots({
 }: ShotsRequest): string[] {
   const writing: ShotWriting = { context, naming, speakers: new SpeakerIds() };
   const shots = planShots(context).map((shot) =>
-    [
-      shotHeading(shot, opening),
-      ...(shot.number === 1
-        ? context.characters.map((character) =>
-            introduceCharacter(naming, character),
-          )
-        : []),
-      ...describeMotions(shot),
-      ...shot.dialogueLines.map((line) => describeLine(writing, line)),
-    ].join(" "),
+    describeShot(writing, shot, opening),
   );
   if (context.dialogueLines.length === 0) {
     shots[shots.length - 1] += " Nobody speaks.";
@@ -131,7 +191,7 @@ export function shotOneFraming(context: SegmentContext): string {
  * prompt format names Characters. Only the Scene's first Segment carries it: a later Segment
  * continues from the previous clip, and the same action there would start again.
  */
-export function sceneAction(
+function sceneAction(
   context: SegmentContext,
   naming: CharacterNaming,
 ): string {
@@ -148,15 +208,6 @@ export function sceneAction(
  */
 export function opensNextScene(context: SegmentContext): boolean {
   return context.start === "previousSegment" && context.scenePart.index === 0;
-}
-
-/** [Shot 1]'s opening sentences: framing, how the clip starts, then the Scene's action. */
-export function shotOneOpening(
-  framing: string,
-  anchor: string,
-  action: string,
-): string {
-  return [`${framing}${anchor}`, action].filter(Boolean).join(" ");
 }
 
 export function soundscape(context: SegmentContext): string {
