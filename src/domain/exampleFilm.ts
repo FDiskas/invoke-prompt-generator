@@ -17,8 +17,8 @@ export function createExampleFilm(): Film {
   const mara = {
     ...createCharacter("Mara"),
     appearance:
-      "A woman in her thirties with short dark hair, wearing a yellow raincoat",
-    voice: "Warm, clear voice with a slight smile",
+      "A woman in her thirties, about 170 cm tall with a slim build, an oval face with light freckles and short dark hair, wearing a yellow raincoat over a grey sweater and dark jeans",
+    voice: "A warm, clear, mid-pitched female voice with an unhurried pace",
   };
   const arrival = {
     ...createScene("Arrival", 15),
@@ -66,7 +66,22 @@ export function createExampleFilm(): Film {
       {
         ...createSound(0),
         endSec: 15,
-        description: "Footsteps on wet wood, two knocks, a creaking door",
+        description: "Footsteps on wet wood, light wind over the water",
+      },
+      {
+        ...createSound(3),
+        endSec: 4,
+        description: "Two firm knocks on a wooden door",
+      },
+      {
+        ...createSound(6),
+        endSec: 7.5,
+        description: "A heavy door creaks slowly open",
+      },
+      {
+        ...createSound(13.5),
+        endSec: 14.5,
+        description: "The door closes with a soft wooden thud",
       },
     ],
     cameraMoves: [
@@ -84,7 +99,7 @@ export function createExampleFilm(): Film {
     durationSec: 30,
     quality: "medium",
     style:
-      "Soft cinematic realism, muted dawn colors, gentle film grain, calm and hopeful mood",
+      "Live-action, cinematic, muted dawn colors, soft natural light, gentle film grain",
     characters: [mara],
     scenes: [arrival, lighthouse],
     music: [
@@ -93,7 +108,7 @@ export function createExampleFilm(): Film {
         startSec: 0,
         endSec: 30,
         description:
-          "Quiet piano and soft strings, slow and hopeful, no vocals",
+          "Sparse solo piano at about 70 BPM over sustained soft strings, slowly rising in volume toward the end, no vocals",
       },
     ],
   };

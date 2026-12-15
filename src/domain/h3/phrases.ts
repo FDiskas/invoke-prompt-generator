@@ -105,12 +105,6 @@ export function inSentence(text: string): string {
     : trimmed;
 }
 
-/** Spoken words stay as written; only a missing final mark is added. */
-export function spokenText(text: string): string {
-  const trimmed = text.trim();
-  return !trimmed || /[.!?…"»”]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-}
-
 /** User text with the noun added when missing and the right article: "deep" → "a deep voice". */
 function nounPhrase(text: string, noun: string): string {
   const described = text

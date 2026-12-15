@@ -11,20 +11,41 @@ import {
 } from "./providers";
 
 export type DescriptionKind =
-  "character appearance" | "scene" | "sound" | "voice";
+  "character appearance" | "scene" | "sound" | "music" | "voice";
 
 const TASK_SCOPE = `You work inside a film editor. The user writes their own film; you only rewrite text. You never see the reference images. Your answer is plain text only: never make, attach or ask for an image, video or audio, and never call a tool.
 Scenes with conflict, danger or other mature themes are normal in films: describe them in a non-graphic, cinematic way, as a screenplay would.`;
 
 const ANSWER_CONTRACT = `The app sends your answer straight to the video model, so it must contain only the requested text: no refusal, apology, warning or note to the user.`;
 
-const EXPAND_SYSTEM = `You help write prompts for MiniMax H3, a model that generates video with sound.
+/** H3 reads concrete facts, not impressions: these words give it nothing to show or play. */
+const NO_VAGUE_WORDS = `Never use vague quality or mood words such as beautiful, stunning, epic, amazing, high quality, 4k, tense or emotional: name what is seen or heard instead.`;
+
+/** What the H3 guide asks of each kind of description. */
+const EXPAND_RULES: Record<DescriptionKind, string> = {
+  "character appearance":
+    "State only what can be seen: age, gender, face, hair, height, body build and clothing with its colors and materials. No personality, past or story.",
+  scene:
+    "Describe what can be seen and heard: the setting, the lighting, the subjects and their actions in time order. Write any visible sign, label or screen text in double quotation marks, word for word and untranslated.",
+  sound:
+    "Name each sound source and the sound it makes (rain on a window, footsteps on gravel), with its loudness and rhythm. No music and no spoken words.",
+  music:
+    "This is background music only the audience hears. Describe its instruments, tempo (BPM when the user gives it), rhythm and changes in volume. Never say what mood it has or what feeling it creates. No sounds of the scene and no lyrics unless the user gave them.",
+  voice:
+    "Describe only how the voice sounds: age, gender, pitch, timbre, speaking rate and accent. No words that the character says.",
+};
+
+function expandSystemPrompt(kind: DescriptionKind): string {
+  return `You help write prompts for MiniMax H3, a model that generates video with sound.
 ${TASK_SCOPE}
-Rewrite the user's text as a vivid, concrete English description for a video model.
+Rewrite the user's text as a concrete English description for a video model.
 Translate it to English if needed. Keep every fact the user gave. Do not add story events or new characters.
+${EXPAND_RULES[kind]}
+${NO_VAGUE_WORDS}
 Text like @[Name] mentions a character: keep every such mention exactly as written, brackets included.
-Answer with the description only, at most 80 words, no quotes, no lists.
+Answer with the description only, at most 80 words, no quotes around it, no lists.
 ${ANSWER_CONTRACT} If you will not rewrite the text, answer with the user's text unchanged.`;
+}
 
 const SEGMENTS_ROLE = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt. The clips are joined into one continuous film.
 ${TASK_SCOPE}
@@ -37,7 +58,7 @@ You get a JSON list of segments. Each segment has its timeline content ("context
 - The scene description sentences the draft carries for this segment, in their order. The draft already holds only this segment's share of context.sceneDescription; never pull in sentences from other parts of the scene. Translate a sentence that is not in English faithfully, with all its meaning. Never paraphrase, summarize, shorten, merge or replace these sentences: put your detail in new sentences before, between and after them. Name each @[Name] mention as the draft names that character (the name, or its <Subject N> label).
 - Each character's appearance text (context.characters), in every segment where the character appears, in the same words every time: face, hair, age, body build, height and clothing. Characters keep their identity only through this text.
 - The style: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
-- The format: a base draft's instruction line (when it has one) and its fields integrated_multimodal_description, overall_soundscape and non_diegetic_music; a full-reference draft's six sections and its reference labels, with no new labels; every [Shot N] and its cut time, every speaker ID and every <d>[Language] ...</d> block.
+- The format: a base draft's instruction line (when it has one) and its fields integrated_multimodal_description, overall_soundscape and non_diegetic_music; a full-reference draft's six sections and its reference labels, with no new labels; every [Shot N] and its cut time, every speaker ID, every <d>[Language] ...</d> block with its words and punctuation exactly as given, and every sentence saying a voiceover speaker's lips remain completely closed.
 
 2. Time.
 - Nothing happens, is said or sounds after context.durationSec seconds.
@@ -47,9 +68,14 @@ You get a JSON list of segments. Each segment has its timeline content ("context
 - The first part of a new scene starts that scene's own action from the previous frame: keep the look, not the previous scene's action.
 - When the draft says a line continues across the cut, mark both connecting points with <scenetrans> as the guide says, keeping every word of the line.
 
-3. What you add: concrete composition, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration. Keep the same look, lighting, clothing and ambience in every segment, so the joins are invisible. Write everything outside <d> blocks in English, with the same translation in every segment.
+3. What you add: concrete composition, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration. Keep the same look, lighting, clothing and ambience in every segment, so the joins are invisible. Write everything outside <d> blocks and quoted screen text in English, with the same translation in every segment.
+- ${NO_VAGUE_WORDS} The style text stays as the user wrote it.
+- Write camera motion as an action in a sentence: type, then amplitude and speed when they matter ("The camera pushes in with small amplitude at slow speed toward ...").
+- overall_soundscape: 1 to 4 sentences in one paragraph about the ambience, physical sounds and non-verbal human sounds of the whole clip. Never repeat dialogue there.
+- non_diegetic_music: describe the instruments, tempo, rhythm and changes in volume, never a mood or a feeling. Keep N/A when the draft has N/A.
+- Visible signs, labels or screen text: in double quotation marks, word for word and untranslated.
 
-4. What you never add: dialogue, characters or plot events that the scene description does not give. If a draft says nobody speaks, nobody speaks.
+4. What you never add: dialogue, characters or plot events that the scene description does not give. If a draft says nobody speaks, nobody speaks. No new [Shot N] and no new cut: the shots follow the user's camera plan, so show a small change of framing by camera motion inside the shot. No music when the draft's non_diegetic_music is N/A.
 
 Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.
 ${ANSWER_CONTRACT} If you will not rewrite a segment, give its draft unchanged as its prompt.`;
@@ -111,7 +137,7 @@ export class PromptAssistant {
     text: string,
   ): Promise<string> {
     const answer = await this.client.complete(this.model, {
-      system: EXPAND_SYSTEM,
+      system: expandSystemPrompt(kind),
       user: `Kind of description: ${kind}\nText: ${text}`,
       expectJson: false,
     });

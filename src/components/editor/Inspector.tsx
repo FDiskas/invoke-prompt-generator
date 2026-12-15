@@ -650,7 +650,7 @@ function SoundInspector({
         onChange={setDescription}
         action={
           <AssistButton
-            kind="sound"
+            kind={item.kind === "music" ? "music" : "sound"}
             text={item.description}
             onResult={setDescription}
           />
@@ -749,7 +749,7 @@ function FilmMusicInspector({
         onChange={setDescription}
         action={
           <AssistButton
-            kind="sound"
+            kind="music"
             text={item.description}
             onResult={setDescription}
           />

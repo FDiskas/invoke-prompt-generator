@@ -2,7 +2,7 @@
 name: h3-prompt-format
 description: Segment Prompts use the official MiniMax H3 prompt format (T2VA/I2VA fields, Ref2VA six sections); rules come from the h3-prompt-writing skill
 keywords: [h3, prompt format, t2va, i2va, ref2va, segment prompt, prompt assistant, speaker id, shot]
-source: user decision 2026-12-14 (template + assistant, full guide text, Ref2VA format, music/voiceover/camera fields)
+source: user decision 2026-12-14 (template + assistant, full guide text, Ref2VA format, music/voiceover/camera fields); best-practice review with the user 2026-12-15
 updated: 2026-12-15
 ---
 
@@ -15,6 +15,7 @@ updated: 2026-12-15
 - A Scene's first Segment that starts from the previous clip (`opensNextScene`: start previousSegment, scenePart 0) keeps the look but starts the new action: base anchor "It begins from <Picture 1>, the last frame of the previous scene…"; Ref2VA video role `nextScene`. Only later parts of a Scene say "keeping … positions … and motion".
 - Ambient Sounds → `overall_soundscape`; Sounds of kind music → `non_diegetic_music` (else `N/A`).
 - The Prompt Assistant gets the template draft per Segment plus the full guide text (the Ref2VA guide only in reference mode), imported as `.txt` from the skill folder.
+- Assistant system prompt rules, refusals and text-only output: see [[h3-assistant-rules]].
 
 ### Why
 - H3 is trained on this format; a free-form prompt loses speaker sync, cut timing and reference binding.
@@ -23,7 +24,5 @@ updated: 2026-12-15
 
 ### How to apply
 - The context shape changed, so prompts saved before this change show as stale.
-- LLMs sometimes put a refusal ("I can't create a photorealistic video prompt…") in a prompt field. System prompts carry `TASK_SCOPE` (text-only film editor, non-graphic mature themes) and `ANSWER_CONTRACT` (no refusal text; give the draft unchanged). `writeSegmentPrompts` drops any answer without `overall_soundscape` and returns it in `declinedSegmentIndexes`; those Segments keep the template and the panel shows a warning toast.
-- The Assistant must only ever produce text (user requirement). `providers.ts`: `MEDIA_OR_NON_CHAT_MODEL` filters image/video/audio models out of both model lists, and `complete()` throws on such a name (an old saved model is not re-checked by the list). Gemini sends `responseModalities: ["TEXT"]`; OpenAI uses Chat Completions with no `tools`/`audio`, so it cannot make media. Answers keep text parts only.
 
-Related: [[h3-shot-rules]], [[film-style]], [[timeline-placement-snapping]]
+Related: [[h3-assistant-rules]], [[h3-shot-rules]], [[film-style]], [[timeline-placement-snapping]]

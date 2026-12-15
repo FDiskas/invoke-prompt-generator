@@ -3,6 +3,7 @@
 - [shadcn-cli-cn-import](shadcn-cli-cn-import.md) — shadcn CLI may import cn from "cn" package; fix to @/lib/utils. tags: shadcn, gotcha
 - [film-style](film-style.md) — Film Style opens Shot 1 of every Segment Prompt; Scene may override or turn off. tags: style, prompt, preset
 - [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); Scene description as backbone. tags: h3, prompt, ref2va, scene-description
+- [h3-assistant-rules](h3-assistant-rules.md) — Prompt Assistant system prompts: per-kind expand rules (music/voice), H3 rules in task, refusals, text only. tags: assistant, system prompt, music, refusal
 - [h3-shot-rules](h3-shot-rules.md) — H3 shots: cut subject, Shot 1 order, lines across cuts, short sounds in shots. tags: h3, shot, scenetrans, sound
 - [landing-prerender](landing-prerender.md) — / landing prerendered + hydrated, editor at /app/, shared SEO/llms.txt text, SITE_URL. tags: landing, seo, prerender, llms
 - [deployment-nginx](deployment-nginx.md) — Dokploy Dockerfile, nginx :8080, CSP inline-script hash guard, zod jitless, cache rules. tags: deploy, nginx, csp, dokploy

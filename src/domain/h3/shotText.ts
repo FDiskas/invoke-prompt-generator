@@ -5,7 +5,6 @@ import {
   cameraMotion,
   inSentence,
   shotPhrase,
-  spokenText,
   timestamp,
   tonePhrase,
   voicePhrase,
@@ -69,7 +68,7 @@ function describeLine(
     line.tone.trim() && line.tone !== "neutral"
       ? ` in ${tonePhrase(line.tone)}`
       : "";
-  const words = `<d>[${line.language}] ${spokenText(line.text)}</d>`;
+  const words = `<d>[${line.language}] ${line.text.trim()}</d>`;
   const at = line.fromSec > 0.5 ? `At ${timestamp(line.fromSec)}, ` : "";
   if (line.voiceover) {
     return `${at}${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;

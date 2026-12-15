@@ -3,7 +3,6 @@ import {
   asSentence,
   cameraMotion,
   inSentence,
-  spokenText,
   timestamp,
   tonePhrase,
   voicePhrase,
@@ -62,14 +61,6 @@ describe("text helpers", () => {
 
   test("a name keeps its capital inside a sentence", () => {
     expect(inSentence("Vilnius old town")).toBe("Vilnius old town");
-  });
-
-  test("spoken words get a final mark only when they have none", () => {
-    expect(spokenText("Labas, Marija")).toBe("Labas, Marija.");
-  });
-
-  test("spoken words that end with a question keep it", () => {
-    expect(spokenText("Kaip sekasi?")).toBe("Kaip sekasi?");
   });
 
   test("a voice gets an article and the noun voice", () => {

@@ -4,6 +4,7 @@ import { filmWithScenes } from "@/domain/testFilm";
 import { DEFAULT_SETTINGS } from "@/storage/database";
 import {
   createPromptAssistant,
+  type DescriptionKind,
   PromptAssistant,
   segmentsSystemPrompt,
 } from "./promptAssistant";
@@ -67,6 +68,24 @@ describe("segmentsSystemPrompt", () => {
     );
   });
 
+  test("forbids new shots and cuts", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "No new [Shot N] and no new cut",
+    );
+  });
+
+  test("asks for music by instruments and tempo, not mood", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "non_diegetic_music: describe the instruments, tempo, rhythm and changes in volume, never a mood or a feeling.",
+    );
+  });
+
+  test("keeps screen text untranslated in quotation marks", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "in double quotation marks, word for word and untranslated",
+    );
+  });
+
   test("leaves out the Ref2VA guide in frame-chain mode", () => {
     expect(segmentsSystemPrompt(contexts)).not.toContain("retention_analysis");
   });
@@ -79,6 +98,42 @@ describe("segmentsSystemPrompt", () => {
     expect(segmentsSystemPrompt(referenceContexts)).toContain(
       "retention_analysis",
     );
+  });
+});
+
+async function expandSystemFor(kind: DescriptionKind): Promise<string> {
+  const client = fakeClient("A description");
+  await new PromptAssistant(client, "m").expandDescription(kind, "text");
+  return client.requests[0]?.system ?? "";
+}
+
+describe("expandDescription", () => {
+  test("describes music by instruments and tempo, not mood", async () => {
+    expect(await expandSystemFor("music")).toContain(
+      "Never say what mood it has or what feeling it creates.",
+    );
+  });
+
+  test("describes a voice by how it sounds", async () => {
+    expect(await expandSystemFor("voice")).toContain(
+      "age, gender, pitch, timbre, speaking rate and accent",
+    );
+  });
+
+  test("gives each kind only its own rules", async () => {
+    expect(await expandSystemFor("sound")).not.toContain("timbre");
+  });
+
+  test("forbids vague quality words", async () => {
+    expect(await expandSystemFor("scene")).toContain("high quality, 4k");
+  });
+
+  test("answers with the trimmed description", async () => {
+    const answer = await new PromptAssistant(
+      fakeClient("  Rain on glass.  "),
+      "m",
+    ).expandDescription("sound", "rain");
+    expect(answer).toBe("Rain on glass.");
   });
 });
 

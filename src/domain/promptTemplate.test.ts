@@ -152,7 +152,7 @@ describe("H3 base prompt", () => {
     );
   });
 
-  test("dialogue keeps its language and words inside d tags", () => {
+  test("dialogue keeps its language, words and punctuation inside d tags", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({
         characters: [character("Jonas")],
@@ -162,7 +162,7 @@ describe("H3 base prompt", () => {
       }),
     );
     expect(prompt).toContain(
-      "Jonas (S1) says in a calm tone: <d>[Lithuanian] Labas, Marija.</d>",
+      "Jonas (S1) says in a calm tone: <d>[Lithuanian] Labas, Marija</d>",
     );
   });
 
@@ -265,7 +265,7 @@ describe("H3 base prompt", () => {
       }),
     );
     expect(prompt).toContain(
-      "Jonas (S1) says in an off-screen voiceover: <d>[Lithuanian] Labas.</d> while Jonas's lips remain completely closed.",
+      "Jonas (S1) says in an off-screen voiceover: <d>[Lithuanian] Labas</d> while Jonas's lips remain completely closed.",
     );
   });
 

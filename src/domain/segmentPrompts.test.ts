@@ -106,7 +106,7 @@ describe("resolveSegments", () => {
       dialogueLines: [line],
     });
     expect(resolveSegments(film)[0]?.prompt).toContain(
-      "<d>[Lithuanian] Labas, Marija.</d>",
+      "<d>[Lithuanian] Labas, Marija</d>",
     );
   });
 
