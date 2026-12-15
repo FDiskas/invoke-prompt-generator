@@ -1,4 +1,4 @@
-const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 export interface ServiceWorkerOptions {
   /** Path of sw.js from the current page, e.g. "./sw.js" at the root, "../sw.js" one level down. */
@@ -21,7 +21,11 @@ function watchForNewVersion(onNewVersion: () => void): void {
 }
 
 async function registerAndPoll(scriptPath: string): Promise<void> {
-  const registration = await navigator.serviceWorker.register(scriptPath);
+  // updateViaCache "none": a CDN in front of the site may cache sw.js for hours
+  // (Cloudflare sent max-age=14400), which would hide a deployment from an open page.
+  const registration = await navigator.serviceWorker.register(scriptPath, {
+    updateViaCache: "none",
+  });
   const checkForUpdate = () =>
     void registration.update().catch(() => undefined);
   setInterval(checkForUpdate, UPDATE_CHECK_INTERVAL_MS);
