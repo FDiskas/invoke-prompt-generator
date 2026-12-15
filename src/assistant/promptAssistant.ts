@@ -26,27 +26,36 @@ Text like @[Name] mentions a character: keep every such mention exactly as writt
 Answer with the description only, at most 80 words, no quotes, no lists.
 ${ANSWER_CONTRACT} If you will not rewrite the text, answer with the user's text unchanged.`;
 
-const SEGMENTS_RULES = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt.
-The clips are joined into one continuous film.
+const SEGMENTS_ROLE = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt. The clips are joined into one continuous film.
 ${TASK_SCOPE}
-You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") that already has the correct H3 structure for its mode.
-For each segment, rewrite the draft into a richer H3 prompt that follows the guides below. Rules:
-- Keep the draft's format. A base draft keeps its instruction line (when it has one) and the fields integrated_multimodal_description, overall_soundscape and non_diegetic_music. A full-reference draft keeps its six sections and uses every reference label exactly as the draft defines it; do not add labels.
-- Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
-- Fit everything into the clip: no action, line or sound after context.durationSec seconds.
+The H3 guides below are reference material. Your task and its rules follow them, and they win where the guides differ.`;
+
+const SEGMENTS_TASK = `=== Your task ===
+You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") in the correct H3 format. Extend each draft: keep its text and add detail to it. Never write a new text in its place.
+
+1. The user's words stay. Keep word for word:
+- The scene description (context.sceneDescription), the backbone of its scene: every sentence, in its order. Translate a sentence that is not in English faithfully, with all its meaning. Never paraphrase, summarize, shorten, merge or replace these sentences: put your detail in new sentences before, between and after them. Name each @[Name] mention as the draft names that character (the name, or its <Subject N> label).
+- Each character's appearance text (context.characters), in every segment where the character appears, in the same words every time: face, hair, age, body build, height and clothing. Characters keep their identity only through this text.
+- The style: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
+- The format: a base draft's instruction line (when it has one) and its fields integrated_multimodal_description, overall_soundscape and non_diegetic_music; a full-reference draft's six sections and its reference labels, with no new labels; every [Shot N] and its cut time, every speaker ID and every <d>[Language] ...</d> block.
+
+2. Time.
+- Nothing happens, is said or sounds after context.durationSec seconds.
+- A scene with several segments (context.scenePart.count > 1): split its description sentences over them by time. Part 0 starts the action; each later part continues from where the previous part ended and repeats no sentence.
+- The first part of a new scene starts that scene's own action from the previous frame: keep the look, not the previous scene's action.
 - When the draft says a line continues across the cut, mark both connecting points with <scenetrans> as the guide says, keeping every word of the line.
-- Write everything outside <d> blocks in English: translate tones, sound and music descriptions, appearance and scene text that the user wrote in another language. Use the same translation of an appearance in every segment.
-- Keep the style word for word: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
-- The scene description (context.sceneDescription) is the backbone of its scene. Every action, mood and detail it states must appear in the prompts of that scene, in its order, in English. When the scene has several segments (context.scenePart.count > 1), split its action over them by time: part 0 starts it, each later part continues from where the previous part ended and does not repeat it. Add detail around it; never drop or contradict it.
-- In context.sceneDescription, @[Name] mentions a character. The draft already writes each mention as that character is named in the draft (the name, or its <Subject N> label); keep that naming.
-- Characters keep their identity only through what each prompt says. In every segment where a character appears (context.characters), state every fact of their appearance text, in the same words in every segment: face, hair, age, body build, height and clothing. Never shorten, soften or replace it, and never let a later segment describe them differently.
-- Add concrete detail about composition, appearance, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration.
-- Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A later part of a scene (context.scenePart.index > 0) continues the previous segment's action without restarting it. The first part of a new scene starts that scene's own action from the previous frame: keep the look, but do not carry on the previous scene's action.
-- Never invent dialogue, characters or plot events beyond the scene description. If a draft says nobody speaks, nobody speaks.
+
+3. What you add: concrete composition, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration. Keep the same look, lighting, clothing and ambience in every segment, so the joins are invisible. Write everything outside <d> blocks in English, with the same translation in every segment.
+
+4. What you never add: dialogue, characters or plot events that the scene description does not give. If a draft says nobody speaks, nobody speaks.
+
 Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.
 ${ANSWER_CONTRACT} If you will not rewrite a segment, give its draft unchanged as its prompt.`;
 
-/** System prompt for writing Segment Prompts: the rules plus the H3 guides the drafts need. */
+/**
+ * System prompt for writing Segment Prompts: the role, the H3 guides the drafts need, then the task.
+ * The task comes last so that the guides' full-rewrite examples do not outweigh "keep the user's words".
+ */
 export function segmentsSystemPrompt(
   contexts: readonly SegmentContext[],
 ): string {
@@ -54,13 +63,14 @@ export function segmentsSystemPrompt(
     (context) => context.continuityMode === "reference",
   );
   return [
-    SEGMENTS_RULES,
+    SEGMENTS_ROLE,
     `=== H3 guide: base modes (T2VA, I2VA, FL2VA, L2VA) ===\n${baseModesGuide}`,
     ...(usesReferences
       ? [
           `=== H3 guide: full-reference mode (Ref2VA) ===\n${referenceModeGuide}`,
         ]
       : []),
+    SEGMENTS_TASK,
   ].join("\n\n");
 }
 

@@ -42,7 +42,26 @@ describe("segmentsSystemPrompt", () => {
 
   test("makes the Scene description the backbone of its Segments", () => {
     expect(segmentsSystemPrompt(contexts)).toContain(
-      "The scene description (context.sceneDescription) is the backbone of its scene.",
+      "The scene description (context.sceneDescription), the backbone of its scene",
+    );
+  });
+
+  test("extends the draft instead of replacing it", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "Never write a new text in its place.",
+    );
+  });
+
+  test("keeps the Scene description sentences word for word", () => {
+    expect(segmentsSystemPrompt(contexts)).toContain(
+      "Never paraphrase, summarize, shorten, merge or replace these sentences",
+    );
+  });
+
+  test("puts the task after the H3 guides", () => {
+    const prompt = segmentsSystemPrompt(contexts);
+    expect(prompt.indexOf("=== Your task ===")).toBeGreaterThan(
+      prompt.indexOf("=== H3 guide: base modes"),
     );
   });
 
