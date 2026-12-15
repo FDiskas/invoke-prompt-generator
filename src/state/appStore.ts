@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { createExampleFilm } from "@/domain/exampleFilm";
 import { createFilm, newId } from "@/domain/factories";
 import { fitFilmToScenes } from "@/domain/filmEdits";
 import type { Film } from "@/domain/schema";
@@ -52,6 +53,7 @@ interface AppState {
   loadApp(): Promise<void>;
   refreshCatalog(): Promise<void>;
   createFilm(title: string): Promise<void>;
+  createExampleFilm(): Promise<void>;
   openFilm(filmId: string): Promise<void>;
   closeFilm(): Promise<void>;
   removeFilm(filmId: string): Promise<void>;
@@ -117,6 +119,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
 
   async createFilm(title) {
     const film = createFilm(title);
+    await saveFilm(film);
+    set({ film, view: "editor", selection: { kind: "film" } });
+  },
+
+  async createExampleFilm() {
+    const film = createExampleFilm();
     await saveFilm(film);
     set({ film, view: "editor", selection: { kind: "film" } });
   },
