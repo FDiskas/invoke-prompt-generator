@@ -3,7 +3,7 @@ name: deployment-nginx
 description: Dokploy deploy via Dockerfile -> unprivileged nginx :8080; CSP inline-script hash guard in build.ts; zod jitless for CSP
 keywords: [deployment, dokploy, docker, nginx, csp, security-headers, cache, healthz, zod, jitless, traefik]
 source: user decision 2026-12-14 (deploys with Dokploy)
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 ### Rule / Fact
@@ -22,6 +22,7 @@ updated: 2026-12-14
 - Keep `absolute_redirect off` or `/app` redirects to `http://host:8080/app/` behind the proxy.
 - Hashed bundle names are `<name>-<8 lowercase alnum>.<ext>`: immutable cache; HTML/txt are `no-cache`.
 - `sw.js`, icons and the manifest have fixed names: they must stay `no-cache` (they fall to `location /`); `.webmanifest` gets its MIME type in its own location.
+- `.dockerignore` excludes `.agents` but re-includes `.agents/skills/h3-prompt-writing/references/*.txt`: `promptAssistant.ts` imports the H3 guides from there, and without them `bun test` fails in the build ("Cannot find module …base-en.txt"). A new import from an ignored folder needs its own `!` line.
 - No local docker/nginx in the devcontainer: config syntax is untested until the first deploy.
 
 Related: [[landing-prerender]]

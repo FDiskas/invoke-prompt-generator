@@ -4,6 +4,8 @@ coverage
 .git
 .claude
 .agents
+# The Prompt Assistant bundles the H3 guides (src/assistant/promptAssistant.ts).
+!.agents/skills/h3-prompt-writing/references/*.txt
 .devcontainer
 .vscode
 .idea
