@@ -106,7 +106,11 @@ describe("isPrecacheable", () => {
 
   test("skips source maps and SEO files", () => {
     expect(
-      ["chunk-a.js.map", "robots.txt", "sitemap.xml", "llms.txt"].filter(
+      ["chunk-a.js.map",
+        "robots.txt",
+        "sitemap.xml",
+        "llms.txt",
+        "og-image.png"].filter(
         isPrecacheable,
       ),
     ).toEqual([]);

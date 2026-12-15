@@ -11,7 +11,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 # Public URL of the site, e.g. https://invoke.coders.lt/ - enables the canonical
 # link, absolute social-preview URLs and sitemap.xml. Optional.
-ARG SITE_URL=""
+ARG SITE_URL="https://invoke.coders.lt/"
 ENV SITE_URL=${SITE_URL}
 RUN bun run verify && bun run build
 

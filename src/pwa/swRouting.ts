@@ -64,6 +64,7 @@ export function routeRequest({
 export function isPrecacheable(path: string): boolean {
   return (
     /\.(?:html|js|css|svg|png|webmanifest)$/.test(path) &&
-    !path.endsWith(".map")
+    !path.endsWith(".map") &&
+    path !== "og-image.png"
   );
 }

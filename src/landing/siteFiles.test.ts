@@ -41,6 +41,21 @@ describe("landingHeadTags", () => {
     );
   });
 
+  test("has a large social preview image with a site URL", () => {
+    const tags = landingHeadTags(SITE);
+    expect(tags).toContain(
+      `<meta property="og:image" content="${SITE}og-image.png">`,
+    );
+    expect(tags).toContain(
+      `<meta name="twitter:image" content="${SITE}og-image.png">`,
+    );
+    expect(tags).toContain('content="summary_large_image"');
+  });
+
+  test("has no social preview image without a site URL", () => {
+    expect(landingHeadTags(undefined)).not.toContain("og:image");
+  });
+
   test("has no canonical link without a site URL", () => {
     expect(landingHeadTags(undefined)).not.toContain("canonical");
   });

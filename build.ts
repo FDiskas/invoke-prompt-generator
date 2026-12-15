@@ -2,6 +2,7 @@ import tailwind from "bun-plugin-tailwind";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { hashesMissingFromPolicy } from "@/landing/cspHashes";
+import { OG_IMAGE_PATH, renderOgImage } from "@/landing/ogImage";
 import { prerenderLanding } from "@/landing/prerender";
 import {
   LLMS_TXT_PATH,
@@ -11,6 +12,7 @@ import {
   sitemapXml,
 } from "@/landing/siteFiles";
 import { writePwaFiles } from "@/pwa/buildPwa";
+import { encodePng } from "@/pwa/png";
 
 const outdir = path.join(process.cwd(), "dist");
 const landingHtmlPath = path.join(outdir, "index.html");
@@ -61,6 +63,8 @@ for (const [name, content] of Object.entries(siteFiles)) {
   }
 }
 
+await Bun.write(path.join(outdir, OG_IMAGE_PATH), encodePng(renderOgImage()));
+
 const pwa = await writePwaFiles(outdir);
 
 for (const output of result.outputs) {
@@ -69,7 +73,7 @@ for (const output of result.outputs) {
   );
 }
 console.log(
-  ` Prerendered dist/index.html; wrote ${writtenSiteFiles.join(", ")}`,
+  ` Prerendered dist/index.html; wrote ${[...writtenSiteFiles, OG_IMAGE_PATH].join(", ")}`,
 );
 console.log(
   ` PWA: sw.js precaches ${pwa.precached} files, build ${pwa.buildId}`,
