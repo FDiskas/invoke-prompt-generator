@@ -1,3 +1,3 @@
 - [invoke-v7-workflow-json](invoke-v7-workflow-json.md) — exported workflow JSON shape, node/edge shape, meta.version 4.0.0, form showShuffle seed dice. tags: invoke, workflow, json, export, schema, seed
 - [invoke-v7-video-nodes](invoke-v7-video-nodes.md) — MiniMax H3 nodes, limits, FL2VA/Ref2VA exclusive, collect-chain ordering, reference detail max/match, labels, no TTS/audio-mix. tags: minimax-h3, video, audio, lora, concat
-- [invoke-v7-model-fields](invoke-v7-model-fields.md) — loader fields, FL2VA/Ref2VA transformer variants, slim installs, model choice, setup warnings. tags: invoke, model, transformer, lora, validation
+- [invoke-v7-model-fields](invoke-v7-model-fields.md) — loader fields, FL2VA/Ref2VA transformer variants, slim installs (components_only), text encoder type/base, default Invoke URL, Invoke fields always in form, model choice, setup warnings. tags: invoke, model, transformer, lora, validation, slim

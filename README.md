@@ -75,7 +75,7 @@ The Invoke connection fills LoRA fields from your Invoke model list and uploads 
 
 2. Restart Invoke.
 3. If the browser asks for permission to reach devices on the local network, allow it.
-4. In this app, open **Settings**, set **Invoke URL** (for example `http://localhost:9090`) and click **Test connection**. With `multiuser: false`, leave **Access token** empty.
+4. In this app, open **Settings**, check **Invoke URL** (default `http://localhost:9090`; change it if Invoke runs elsewhere) and click **Test connection**. With `multiuser: false`, leave **Access token** empty.
 
 Without a connection, export still works: you pick the LoRAs and images in the Invoke form.
 

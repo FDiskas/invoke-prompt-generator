@@ -1,6 +1,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from "idb";
 import type { Film } from "@/domain/schema";
 import { upgradeFilm } from "@/domain/filmUpgrade";
+import { DEFAULT_INVOKE_URL } from "@/landing/content";
 
 export interface StoredImage {
   id: string;
@@ -36,7 +37,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openaiModel: "",
   geminiKey: "",
   geminiModel: "",
-  invokeUrl: "",
+  invokeUrl: DEFAULT_INVOKE_URL,
   invokeToken: "",
   invokeMainModelKey: "",
   invokeFl2vaTransformerKey: "",
@@ -100,9 +101,14 @@ export async function listImages(): Promise<StoredImage[]> {
   return (await database()).getAll("images");
 }
 
+/** Settings saved so far, with defaults for the rest; a blank Invoke URL gets the default URL again. */
 export async function loadSettings(): Promise<AppSettings> {
   const stored = await (await database()).get("settings", SETTINGS_KEY);
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const settings = { ...DEFAULT_SETTINGS, ...stored };
+  return {
+    ...settings,
+    invokeUrl: settings.invokeUrl.trim() || DEFAULT_INVOKE_URL,
+  };
 }
 
 export async function saveSettings(settings: AppSettings): Promise<void> {

@@ -16,6 +16,7 @@ import {
   OpenAiClient,
 } from "@/assistant/providers";
 import { translate as t, withParams } from "@/i18n/translate";
+import { DEFAULT_INVOKE_URL } from "@/landing/content";
 import { invokeClientFor } from "@/services/workflowExport";
 import { useAppStore } from "@/state/appStore";
 import { InvokeModelFields } from "./InvokeModelFields";
@@ -175,7 +176,7 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
           <TextField
             label={t.settingsInvokeUrl}
             type="url"
-            placeholder="http://localhost:9090"
+            placeholder={DEFAULT_INVOKE_URL}
             value={settings.invokeUrl}
             onChange={(invokeUrl) => void updateSettings({ invokeUrl })}
           />

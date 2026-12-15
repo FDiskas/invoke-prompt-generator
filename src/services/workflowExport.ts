@@ -50,21 +50,41 @@ export function invokeClientFor(
     : undefined;
 }
 
+interface InvokeData {
+  imageNames: Map<string, string>;
+  models: ChosenModels;
+}
+
+const WITHOUT_INVOKE: InvokeData = { imageNames: new Map(), models: {} };
+
+/**
+ * Models and uploaded image names from the Invoke install. When Invoke does not answer at the URL
+ * in Settings (by default the local one), the workflow is exported without them: the editor already
+ * warns that Invoke is unreachable, and the user fills the fields in the Invoke form.
+ */
+async function invokeDataFor(
+  film: Film,
+  settings: AppSettings,
+): Promise<InvokeData> {
+  const client = invokeClientFor(settings);
+  if (!client) {
+    return WITHOUT_INVOKE;
+  }
+  const catalog = await client.listMiniMaxModels().catch(() => undefined);
+  if (!catalog) {
+    return WITHOUT_INVOKE;
+  }
+  return {
+    imageNames: await uploadImages(film, client),
+    models: chooseModels(catalog, modelChoiceOf(settings), film.continuityMode),
+  };
+}
+
 export async function createFilmWorkflow(
   film: Film,
   settings: AppSettings,
 ): Promise<WorkflowJson> {
-  const client = invokeClientFor(settings);
-  const [imageNames, models] = client
-    ? await Promise.all([
-        uploadImages(film, client),
-        client
-          .listMiniMaxModels()
-          .then((catalog) =>
-            chooseModels(catalog, modelChoiceOf(settings), film.continuityMode),
-          ),
-      ])
-    : [new Map<string, string>(), {} satisfies ChosenModels];
+  const { imageNames, models } = await invokeDataFor(film, settings);
   return buildFilmWorkflow(film, resolveSegments(film), {
     invokeImageName: (imageId) => imageNames.get(imageId),
     models,

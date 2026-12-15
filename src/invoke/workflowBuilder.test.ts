@@ -52,6 +52,19 @@ function sourcesInto(
     .map((e) => e.source);
 }
 
+/** A one-Scene Film whose only LoRA is installed in Invoke. */
+function filmWithKnownLora(): Film {
+  return {
+    ...filmWithScenes([5]),
+    useTurboLora: false,
+    loras: [{ ...createLora("style"), invokeModel: LORA_MODEL }],
+  };
+}
+
+function loraFormFields(workflow: WorkflowJson) {
+  return workflow.exposedFields.filter((field) => field.fieldName === "lora");
+}
+
 /** A one-Scene Film in reference mode whose Character has a reference image. */
 function referenceFilm(sceneSeconds = 20): Film {
   const base = withCharacter(filmWithScenes([sceneSeconds]), "Jonas");
@@ -134,15 +147,16 @@ describe("buildFilmWorkflow", () => {
     ).toHaveLength(1);
   });
 
-  test("a LoRA known to Invoke is filled in, not exposed", () => {
-    const film = {
-      ...filmWithScenes([5]),
-      useTurboLora: false,
-      loras: [{ ...createLora("style"), invokeModel: LORA_MODEL }],
-    };
-    expect(
-      build(film).exposedFields.some((field) => field.fieldName === "lora"),
-    ).toBe(false);
+  test("a LoRA known to Invoke is filled in", () => {
+    const [lora] = nodesOfType(
+      build(filmWithKnownLora()),
+      "minimax_h3_lora_loader",
+    );
+    expect(lora?.data.inputs.lora?.value).toEqual(LORA_MODEL);
+  });
+
+  test("a LoRA known to Invoke stays a form field", () => {
+    expect(loraFormFields(build(filmWithKnownLora()))).toHaveLength(1);
   });
 
   test("a LoRA unknown to Invoke becomes a form field", () => {
@@ -151,9 +165,7 @@ describe("buildFilmWorkflow", () => {
       useTurboLora: false,
       loras: [createLora("style")],
     };
-    expect(
-      build(film).exposedFields.filter((field) => field.fieldName === "lora"),
-    ).toHaveLength(1);
+    expect(loraFormFields(build(film))).toHaveLength(1);
   });
 
   test("an uploaded start image is filled in", () => {
@@ -165,6 +177,17 @@ describe("buildFilmWorkflow", () => {
     expect(image?.data.inputs.image?.value).toEqual({
       image_name: "invoke.png",
     });
+  });
+
+  test("an uploaded start image stays a form field", () => {
+    const film = updateScene(filmWithScenes([5]), 0, { startImageId: "img" });
+    const workflow = build(film, {
+      invokeImageName: () => "invoke.png",
+      models: {},
+    });
+    expect(
+      workflow.exposedFields.filter((field) => field.fieldName === "image"),
+    ).toHaveLength(1);
   });
 
   test("Segment clips reach the concat in Timeline order", () => {
@@ -259,15 +282,23 @@ describe("buildFilmWorkflow", () => {
     expect(loader?.data.inputs.text_encoder_model?.value).toBeNull();
   });
 
-  test("a chosen Turbo LoRA is filled in and not asked for in the form", () => {
+  test("a chosen Turbo LoRA is filled in", () => {
+    const turboLora = { ...LORA_MODEL, key: "turbo" };
+    const film = { ...filmWithScenes([5]), useTurboLora: true };
+    const [lora] = nodesOfType(
+      build(film, { ...NO_INVOKE, models: { turboLora } }),
+      "minimax_h3_lora_loader",
+    );
+    expect(lora?.data.inputs.lora?.value).toEqual(turboLora);
+  });
+
+  test("a chosen Turbo LoRA stays a form field", () => {
     const film = { ...filmWithScenes([5]), useTurboLora: true };
     const workflow = build(film, {
       ...NO_INVOKE,
       models: { turboLora: { ...LORA_MODEL, key: "turbo" } },
     });
-    expect(
-      workflow.exposedFields.some((field) => field.fieldName === "lora"),
-    ).toBe(false);
+    expect(loraFormFields(workflow)).toHaveLength(1);
   });
 
   test("the steps field is labelled Steps in the form", () => {

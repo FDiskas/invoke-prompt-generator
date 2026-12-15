@@ -48,7 +48,11 @@ const SECTION = {
   prompts: "Segment prompts",
 } as const;
 
-/** Values the app can fill in only when an Invoke Connection exists; missing ones become form fields. */
+/**
+ * Values the app can fill in only when an Invoke Connection exists. Every field that depends on the
+ * Invoke install (models, LoRAs, images) is a form field, filled in or empty, so the user can change
+ * it in Invoke.
+ */
 export interface WorkflowAssets {
   invokeImageName(imageId: string): string | undefined;
   /** Invoke models to fill in; a missing one stays empty in the Invoke form. */
@@ -213,10 +217,8 @@ export class FilmWorkflowBuilder {
       { label, cell: [-1, this.loraCount++] },
     );
     this.graph.connect(...previous, node, "transformer");
-    if (!lora.invokeModel) {
-      this.graph.labelInput({ nodeId: node, fieldName: "lora" }, label);
-      this.graph.expose({ nodeId: node, fieldName: "lora" }, SECTION.loras);
-    }
+    this.graph.labelInput({ nodeId: node, fieldName: "lora" }, label);
+    this.graph.expose({ nodeId: node, fieldName: "lora" }, SECTION.loras);
     return [node, "transformer"];
   }
 
@@ -231,10 +233,8 @@ export class FilmWorkflowBuilder {
       { image: imageName ? { image_name: imageName } : null },
       { label, cell: [0, FIRST_IMAGE_ROW + this.imageNodes.size] },
     );
-    if (!imageName) {
-      this.graph.labelInput({ nodeId: node, fieldName: "image" }, label);
-      this.graph.expose({ nodeId: node, fieldName: "image" }, SECTION.images);
-    }
+    this.graph.labelInput({ nodeId: node, fieldName: "image" }, label);
+    this.graph.expose({ nodeId: node, fieldName: "image" }, SECTION.images);
     this.imageNodes.set(imageId, node);
     return node;
   }
