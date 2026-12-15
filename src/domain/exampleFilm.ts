@@ -23,7 +23,7 @@ export function createExampleFilm(): Film {
   const arrival = {
     ...createScene("Arrival", 15),
     description:
-      "Mara steps off a small ferry onto a wet wooden pier at dawn. Mist hangs over the harbor, gulls circle above the boats, and she looks toward the lighthouse at the end of the pier.",
+      "Mara steps off a small ferry onto a wet wooden pier at dawn, mist over the harbor and gulls above the boats. She walks along the pier toward the lighthouse at its end, her yellow raincoat bright against the grey water. She stops halfway, looks up at the lighthouse lamp, and keeps walking toward its door.",
     characterIds: [mara.id],
     dialogueLines: [
       {
@@ -53,7 +53,7 @@ export function createExampleFilm(): Film {
   const lighthouse = {
     ...createScene("The lighthouse", 15),
     description:
-      "Mara walks along the pier to the lighthouse door and knocks twice. The door opens slowly, warm light spills onto the wet boards, and she steps inside with a smile.",
+      "Mara reaches the lighthouse door at the end of the pier and knocks twice, then waits with her hand on the cold handle. The door opens slowly and warm light spills onto the wet boards at her feet. She smiles, steps inside, and the door closes gently behind her.",
     characterIds: [mara.id],
     dialogueLines: [
       {
@@ -82,6 +82,7 @@ export function createExampleFilm(): Film {
   return {
     ...createFilm("Example: The lighthouse"),
     durationSec: 30,
+    quality: "medium",
     style:
       "Soft cinematic realism, muted dawn colors, gentle film grain, calm and hopeful mood",
     characters: [mara],

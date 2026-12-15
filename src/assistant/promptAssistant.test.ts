@@ -40,10 +40,12 @@ describe("segmentsSystemPrompt", () => {
     );
   });
 
-  test("makes the Scene description the backbone of its Segments", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
-      "The scene description (context.sceneDescription), the backbone of its scene",
+  test("keeps each Segment to its own share of the Scene description", () => {
+    const prompt = segmentsSystemPrompt(contexts);
+    expect(prompt).toContain(
+      "never pull in sentences from other parts of the scene",
     );
+    expect(prompt).toContain("context.sceneStartSec to context.sceneEndSec");
   });
 
   test("extends the draft instead of replacing it", () => {

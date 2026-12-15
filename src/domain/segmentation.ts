@@ -20,6 +20,8 @@ import {
 } from "./timing";
 
 const MIN_PREFERRED_SEGMENT_FRAMES = 24;
+/** A natural break farther than this from the even split would leave a lopsided tail Segment. */
+const NATURAL_BREAK_TOLERANCE_FRAMES = 48;
 
 export type SegmentStart = "text" | "sceneImage" | "previousSegment";
 
@@ -211,9 +213,21 @@ function nextBoundary(search: BoundarySearch): number {
       frame <= limit &&
       !isInsideDialogue(frame),
   );
-  const furthestNatural = natural.at(-1);
-  if (furthestNatural !== undefined) {
-    return furthestNatural;
+  const preferred =
+    cursor + Math.ceil((sceneFrames - cursor) / Math.ceil((sceneFrames - cursor) / maxFrames));
+  const nearestNatural = natural.reduce<number | undefined>(
+    (best, frame) =>
+      best === undefined ||
+      Math.abs(frame - preferred) < Math.abs(best - preferred)
+        ? frame
+        : best,
+    undefined,
+  );
+  if (
+    nearestNatural !== undefined &&
+    Math.abs(nearestNatural - preferred) <= NATURAL_BREAK_TOLERANCE_FRAMES
+  ) {
+    return nearestNatural;
   }
   return evenSplitBoundary(search);
 }

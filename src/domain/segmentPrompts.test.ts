@@ -241,14 +241,13 @@ describe("the template carries each Scene's description", () => {
     expect(resolveSegments(film)[2]?.prompt).toContain("Scene 3 action.");
   });
 
-  test("the second Segment of a Scene does not repeat its description", () => {
+  test("each Segment of a Scene carries its framed part of the action", () => {
     const film = updateScene(fourDescribedScenes(), 2, {
       durationSec: TWO_SEGMENT_SECONDS,
     });
     const parts = promptsOfScene(resolveSegments(film), "Scene 3");
-    expect(parts.map((prompt) => prompt.includes("Scene 3 action"))).toEqual([
-      true,
-      false,
-    ]);
+    expect(parts[0]).toContain("opening part of the scene action");
+    expect(parts[1]).toContain("final part of the scene action");
+    expect(parts[1]).toContain("must not repeat");
   });
 });

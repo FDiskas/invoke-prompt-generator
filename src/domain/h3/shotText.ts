@@ -70,11 +70,12 @@ function describeLine(
       ? ` in ${tonePhrase(line.tone)}`
       : "";
   const words = `<d>[${line.language}] ${spokenText(line.text)}</d>`;
+  const at = line.fromSec > 0.5 ? `At ${timestamp(line.fromSec)}, ` : "";
   if (line.voiceover) {
-    return `${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;
+    return `${at}${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;
   }
   const addressee = line.addressee ? ` to ${naming.refer(line.addressee)}` : "";
-  return `${speaker} (${id})${voiced} says${addressee}${tone}: ${words}`;
+  return `${at}${speaker} (${id})${voiced} says${addressee}${tone}: ${words}`;
 }
 
 /** A line still spoken at the cut: H3 must keep the voice running into the next shot. */
@@ -99,14 +100,22 @@ function describeCarriedLine(
 
 function describeSoundEvent(sound: Sound): string {
   const heard = inSentence(sound.description);
-  return heard ? `A sound is heard: ${heard}.` : "";
+  if (!heard) {
+    return "";
+  }
+  const at = sound.fromSec > 0.5 ? `At ${timestamp(sound.fromSec)}, ` : "";
+  return `${at}a sound is heard: ${heard}.`.replace(/^a/, "A");
 }
 
 function describeMotions(shot: PlannedShot): string[] {
-  return shot.cameraMoves.map(
-    (move, index) =>
-      `${index === 0 ? "The camera" : "Then the camera"} ${cameraMotion(move)}.`,
-  );
+  return shot.cameraMoves.map((move, index) => {
+    const subject = index === 0 ? "The camera" : "Then the camera";
+    const motion = cameraMotion(move);
+    if (move.fromSec > shot.startSec + 0.5) {
+      return `At ${timestamp(move.fromSec)}, ${subject.charAt(0).toLowerCase()}${subject.slice(1)} ${motion}.`;
+    }
+    return `${subject} ${motion}.`;
+  });
 }
 
 /** Who a cut shows: the first Character speaking on screen in the new shot, if any. */
@@ -187,19 +196,71 @@ export function shotOneFraming(context: SegmentContext): string {
 }
 
 /**
- * What happens in the Scene, as the user wrote it, with each Character mention named the way the
- * prompt format names Characters. Only the Scene's first Segment carries it: a later Segment
- * continues from the previous clip, and the same action there would start again.
+ * The part of the Scene action this Segment must show. A Scene description is
+ * written for the whole Scene, so its sentences are spread over the Scene
+ * duration (weighted by length) and each Segment carries only the sentences
+ * that fall in its own time window, framed by where the action stands:
+ * earlier beats are done and must not repeat, later beats have not happened
+ * yet and must not be completed early. Without this, the first Segment tries
+ * to finish the whole Scene and later Segments have no action at all.
  */
 function sceneAction(
   context: SegmentContext,
   naming: CharacterNaming,
 ): string {
-  return context.scenePart.index === 0
-    ? asSentence(
-        renderMentions(context.sceneDescription, (name) => naming.refer(name)),
-      )
-    : "";
+  const description = renderMentions(context.sceneDescription, (name) =>
+    naming.refer(name),
+  ).trim();
+  if (!description) {
+    return "";
+  }
+  if (context.scenePart.count <= 1) {
+    return asSentence(description);
+  }
+  const sentences = splitSentences(description);
+  const slice = sentencesInWindow(context, sentences)
+    .map((sentence) => asSentence(sentence))
+    .join(" ");
+  const { index, count } = context.scenePart;
+  if (index === 0) {
+    return `This clip shows the opening part of the scene action: ${slice} The action is still unfinished when the clip ends; do not complete later beats yet.`;
+  }
+  if (index === count - 1) {
+    return `This clip shows the final part of the scene action, continuing directly from the previous clip: ${slice} Earlier beats are already done and must not repeat; bring the action to its end.`;
+  }
+  return `This clip shows the middle part of the scene action, continuing directly from the previous clip: ${slice} Earlier beats are already done and must not repeat, and later beats have not happened yet.`;
+}
+
+/** Sentences of a Scene description, keeping their ending punctuation. */
+function splitSentences(text: string): string[] {
+  const parts = text.match(/[^.!?…]+[.!?…]+["»”']?|[^.!?…]+$/g) ?? [text];
+  return parts.map((part) => part.trim()).filter(Boolean);
+}
+
+/**
+ * Sentences whose share of the Scene duration overlaps this Segment's window.
+ * A sentence's share is proportional to its word count, so a long beat gets
+ * more screen time than a short one.
+ */
+function sentencesInWindow(
+  context: SegmentContext,
+  sentences: readonly string[],
+): string[] {
+  const weights = sentences.map(
+    (sentence) => sentence.split(/\s+/).filter(Boolean).length,
+  );
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let cursor = 0;
+  const picked: string[] = [];
+  sentences.forEach((sentence, index) => {
+    const start = (cursor / total) * context.sceneDurationSec;
+    cursor += weights[index] ?? 0;
+    const end = (cursor / total) * context.sceneDurationSec;
+    if (end > context.sceneStartSec && start < context.sceneEndSec) {
+      picked.push(sentence);
+    }
+  });
+  return picked.length > 0 ? picked : [...sentences];
 }
 
 /**
@@ -215,9 +276,13 @@ export function soundscape(context: SegmentContext): string {
     .filter((sound) => sound.kind === "ambient")
     .map((sound) => asSentence(sound.description))
     .filter(Boolean);
-  return ambient.length > 0
-    ? ambient.join(" ")
-    : "Quiet natural ambience of the setting continues throughout.";
+  if (ambient.length === 0) {
+    return "Quiet natural ambience of the setting continues throughout.";
+  }
+  const continuing = context.scenePart.index > 0;
+  return continuing
+    ? `The same ambience continues from the previous clip without a break or restart: ${ambient.join(" ")}`
+    : ambient.join(" ");
 }
 
 export function backgroundMusic(context: SegmentContext): string {
@@ -225,5 +290,17 @@ export function backgroundMusic(context: SegmentContext): string {
     .filter((sound) => sound.kind === "music")
     .map((sound) => asSentence(sound.description))
     .filter(Boolean);
-  return music.length > 0 ? music.join(" ") : "N/A";
+  if (music.length === 0) {
+    return "N/A";
+  }
+  // Music that already plays at the clip start in a later Segment is the same
+  // track continuing; naming it plainly makes H3 restart it at every join.
+  const continuing =
+    context.hasPreviousClip &&
+    context.sounds.some(
+      (sound) => sound.kind === "music" && sound.fromSec <= 0.5,
+    );
+  return continuing
+    ? `The same music continues from the previous clip, mid-phrase and without restarting: ${music.join(" ")}`
+    : music.join(" ");
 }

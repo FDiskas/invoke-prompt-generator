@@ -51,16 +51,70 @@ describe("H3 base prompt", () => {
     );
   });
 
-  test("a later part of the Scene does not repeat its description", () => {
+  test("a later part of the Scene carries its action slice, framed as continuing", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({
-        sceneDescription: "Moteris įeina į restoraną",
+        sceneDescription:
+          "Moteris įeina į restoraną. Ji atsisėda prie lango ir užsisako kavos.",
         scenePart: { index: 1, count: 2 },
+        sceneStartSec: 5,
+        sceneEndSec: 10,
         start: "previousSegment",
         hasPreviousClip: true,
       }),
     );
-    expect(prompt).not.toContain("Moteris įeina");
+    expect(prompt).toContain("final part of the scene action");
+    expect(prompt).toContain("Ji atsisėda prie lango");
+    expect(prompt).toContain("must not repeat");
+  });
+
+  test("the opening part does not complete later beats early", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        sceneDescription:
+          "Moteris įeina į restoraną. Ji atsisėda prie lango ir užsisako kavos.",
+        scenePart: { index: 0, count: 2 },
+        sceneStartSec: 0,
+        sceneEndSec: 5,
+      }),
+    );
+    expect(prompt).toContain("opening part of the scene action");
+    expect(prompt).toContain("do not complete later beats yet");
+  });
+
+  test("dialogue carries its start time in the clip", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({ dialogueLines: [line("Jonas", 4)] }),
+    );
+    expect(prompt).toContain("At 00:04.000, Jonas (S1) says");
+  });
+
+  test("continuing music and ambience say they do not restart", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        scenePart: { index: 1, count: 2 },
+        sceneStartSec: 5,
+        sceneEndSec: 10,
+        start: "previousSegment",
+        hasPreviousClip: true,
+        sounds: [
+          {
+            fromSec: 0,
+            toSec: 5,
+            description: "rain on the window",
+            kind: "ambient",
+          },
+          {
+            fromSec: 0,
+            toSec: 5,
+            description: "slow solo piano",
+            kind: "music",
+          },
+        ],
+      }),
+    );
+    expect(prompt).toContain("without a break or restart");
+    expect(prompt).toContain("mid-phrase and without restarting");
   });
 
   test("the Ref2VA description of the Scene follows the first shot framing", () => {
@@ -178,7 +232,7 @@ describe("H3 base prompt", () => {
         ],
       }),
     );
-    expect(prompt).toContain("A sound is heard: a door slams.");
+    expect(prompt).toContain("At 00:04.000, a sound is heard: a door slams.");
   });
 
   test("the voice is named at the first line of a speaker only", () => {

@@ -10,7 +10,7 @@ import type {
   SoundKind,
 } from "./schema";
 import type { ScenePart, Segment, SegmentItem } from "./segmentation";
-import { framesToSeconds } from "./timing";
+import { framesToSeconds, secondsToFrames } from "./timing";
 
 /** Everything a Segment Prompt is written from, in plain values. */
 export interface SegmentContext {
@@ -21,6 +21,10 @@ export interface SegmentContext {
   /** What happens in the whole Scene: the backbone of every Segment Prompt of the Scene. */
   sceneDescription: string;
   scenePart: ScenePart;
+  /** Where this Segment sits inside its Scene, in Scene seconds. */
+  sceneStartSec: number;
+  sceneEndSec: number;
+  sceneDurationSec: number;
   durationSec: number;
   start: Segment["start"];
   continuityMode: ContinuityMode;
@@ -91,6 +95,12 @@ export function buildSegmentContext(
   });
 
   const style = sceneStyle(film, scene);
+  const sceneStartFrame = film.scenes
+    .slice(0, segment.sceneIndex)
+    .reduce((sum, earlier) => sum + secondsToFrames(earlier.durationSec), 0);
+  const sceneStartSec = framesToSeconds(
+    segment.filmStartFrame - sceneStartFrame,
+  );
 
   return {
     segmentIndex: segment.index,
@@ -98,6 +108,11 @@ export function buildSegmentContext(
     sceneTitle: scene.title,
     sceneDescription: scene.description,
     scenePart: segment.scenePart,
+    sceneStartSec: roundSeconds(sceneStartSec),
+    sceneEndSec: roundSeconds(
+      sceneStartSec + framesToSeconds(segment.frameCount),
+    ),
+    sceneDurationSec: scene.durationSec,
     durationSec: roundSeconds(
       framesToSeconds(segment.frameCount + segment.headOverlapFrames),
     ),
