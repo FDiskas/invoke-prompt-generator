@@ -20,7 +20,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { randomSeed } from "@/domain/factories";
 import {
-  fitFilmToScenes,
+  renameCharacter,
+  setSceneDescription,
+  MIN_SCENE_SECONDS,
   moveScene,
   removeCharacter,
   removeCharacterFromScene,
@@ -64,8 +66,11 @@ import { translate as t, withParams } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
 import { AssistButton, ImagePicker, LoraListEditor } from "./inspectorWidgets";
-import { useItemActions } from "./itemActions";
+import { useItemActions, useSceneActions } from "./itemActions";
 import { StyleField } from "./StyleField";
+import { SceneDescriptionField } from "./SceneDescriptionField";
+import { TransitionField } from "./TransitionField";
+import { useGestureEdit } from "./useGestureEdit";
 
 type EditFilm = (change: (film: Film) => Film) => void;
 
@@ -153,25 +158,9 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
         value={film.title}
         onChange={(title) => set({ title })}
       />
-      <NumberField
-        label={t.filmDuration}
-        value={film.durationSec}
-        step={1}
-        onChange={(durationSec) => set({ durationSec })}
-      />
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          {withParams(t.filmScenesTotal, { seconds: scenesSec.toFixed(1) })}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={film.scenes.length === 0}
-          onClick={() => editFilm(fitFilmToScenes)}
-        >
-          {t.filmFitToScenes}
-        </Button>
-      </div>
+      <p className="text-xs text-muted-foreground">
+        {withParams(t.filmScenesTotal, { seconds: scenesSec.toFixed(1) })}
+      </p>
       <StyleField
         value={film.style}
         onChange={(style) => set({ style })}
@@ -263,6 +252,11 @@ function SceneInspector({
   const characters = film.characters.filter((character) =>
     scene.characterIds.includes(character.id),
   );
+  const isFirstScene = film.scenes[0]?.id === scene.id;
+  const resize = useGestureEdit();
+  const sceneActions = useSceneActions();
+  const setDescription = (description: string) =>
+    editFilm((current) => setSceneDescription(current, scene.id, description));
 
   return (
     <Panel
@@ -289,6 +283,15 @@ function SceneInspector({
           >
             <ArrowRightIcon />
           </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => sceneActions.duplicate(scene.id)}
+            aria-label={t.duplicateScene}
+            title={t.duplicateScene}
+          >
+            <CopyIcon />
+          </Button>
           <DeleteButton
             onDelete={() => {
               editFilm((current) => removeScene(current, scene.id));
@@ -310,17 +313,15 @@ function SceneInspector({
         filmStyle={film.style ?? ""}
         hint={t.styleSceneHint}
       />
-      <TextAreaField
-        label={t.sceneDescription}
+      <SceneDescriptionField
         value={scene.description}
-        rows={4}
-        hint={t.sceneDescriptionHint}
-        onChange={(description) => set({ description })}
+        onChange={setDescription}
+        characters={film.characters}
         action={
           <AssistButton
             kind="scene"
             text={scene.description}
-            onResult={(description) => set({ description })}
+            onResult={setDescription}
           />
         }
       />
@@ -328,14 +329,25 @@ function SceneInspector({
         label={t.sceneDuration}
         value={scene.durationSec}
         onChange={(durationSec) =>
-          set({ durationSec: Math.max(1, durationSec) })
+          resize.edit((start) =>
+            updateScene(start, scene.id, {
+              durationSec: Math.max(MIN_SCENE_SECONDS, durationSec),
+            }),
+          )
         }
+        onCommit={resize.end}
       />
       <ImagePicker
         label={t.sceneStartImage}
         imageId={scene.startImageId}
         onChange={(startImageId) => set({ startImageId })}
       />
+      {!isFirstScene && (
+        <TransitionField
+          value={scene.transition}
+          onChange={(transition) => set({ transition })}
+        />
+      )}
       <Field
         label={t.characters}
         hint={characters.length === 0 ? t.sceneCharactersHint : undefined}
@@ -376,6 +388,7 @@ function CharacterInspector({
   editFilm: EditFilm;
 }) {
   const select = useAppStore((state) => state.select);
+  const rename = useGestureEdit();
   const character = film.characters.find(
     (candidate) => candidate.id === characterId,
   );
@@ -400,12 +413,16 @@ function CharacterInspector({
       <TextField
         label={t.characterName}
         value={character.name}
-        onChange={(name) => set({ name })}
+        onChange={(name) =>
+          rename.edit((start) => renameCharacter(start, character.id, name))
+        }
+        onCommit={rename.end}
       />
       <TextAreaField
         label={t.characterAppearance}
         value={character.appearance}
         rows={4}
+        hint={t.characterAppearanceHint}
         onChange={(appearance) => set({ appearance })}
         action={
           <AssistButton

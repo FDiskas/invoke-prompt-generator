@@ -129,3 +129,50 @@ describe("deriveSegments", () => {
     );
   });
 });
+
+describe("Scene transitions in Segments", () => {
+  const ONE_SECOND_CROSSFADE = { kind: "crossfade", durationSec: 1 } as const;
+
+  test("the Film's first Segment has no join", () => {
+    expect(deriveSegments(filmWithScenes([5, 5]))[0]?.join).toBeUndefined();
+  });
+
+  test("a Scene's crossfade length becomes the head overlap of its first Segment", () => {
+    const film = updateScene(filmWithScenes([5, 5]), 1, {
+      transition: ONE_SECOND_CROSSFADE,
+    });
+    expect(deriveSegments(film)[1]?.headOverlapFrames).toBe(FPS);
+  });
+
+  test("a cut into a Scene renders no head overlap", () => {
+    const film = updateScene(filmWithScenes([5, 5]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(deriveSegments(film)[1]?.headOverlapFrames).toBe(0);
+  });
+
+  test("later parts of a Scene still join seamlessly", () => {
+    const film = updateScene(filmWithScenes([5, 30]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(deriveSegments(film)[2]?.headOverlapFrames).toBe(CROSSFADE_FRAMES);
+  });
+
+  test("a long crossfade still fits H3's frame limit", () => {
+    const film = updateScene(filmWithScenes([5, 60]), 1, {
+      transition: ONE_SECOND_CROSSFADE,
+    });
+    expect(
+      deriveSegments(film).every(
+        (segment) => segment.generatedFrames <= MAX_GENERATED_FRAMES,
+      ),
+    ).toBe(true);
+  });
+
+  test("transitions do not change the Film length", () => {
+    const film = updateScene(filmWithScenes([47.3, 61.9, 70.8]), 1, {
+      transition: { kind: "fadeThroughBlack", durationSec: 1 },
+    });
+    expect(sumFrames(film)).toBe(secondsToFrames(THREE_MINUTES));
+  });
+});

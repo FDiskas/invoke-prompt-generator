@@ -1,6 +1,7 @@
 import tailwind from "bun-plugin-tailwind";
 import { rm } from "node:fs/promises";
 import path from "node:path";
+import { hashesMissingFromPolicy } from "@/landing/cspHashes";
 import { prerenderLanding } from "@/landing/prerender";
 import {
   LLMS_TXT_PATH,
@@ -9,9 +10,12 @@ import {
   robotsTxt,
   sitemapXml,
 } from "@/landing/siteFiles";
+import { writePwaFiles } from "@/pwa/buildPwa";
 
 const outdir = path.join(process.cwd(), "dist");
 const landingHtmlPath = path.join(outdir, "index.html");
+/** nginx headers of the Docker image; its CSP must allow the landing page's inline scripts. */
+const SECURITY_HEADERS_PATH = "nginx-security-headers.conf";
 /** Public URL of the site (see Dockerfile); enables the canonical link and sitemap.xml. */
 const siteUrl = normalizeSiteUrl(process.env.SITE_URL);
 
@@ -33,7 +37,16 @@ const result = await Bun.build({
 });
 
 const landingShell = await Bun.file(landingHtmlPath).text();
-await Bun.write(landingHtmlPath, prerenderLanding(landingShell, siteUrl));
+const landingHtml = prerenderLanding(landingShell, siteUrl);
+await Bun.write(landingHtmlPath, landingHtml);
+
+const securityHeaders = await Bun.file(SECURITY_HEADERS_PATH).text();
+const missingHashes = hashesMissingFromPolicy(landingHtml, securityHeaders);
+if (missingHashes.length > 0) {
+  throw new Error(
+    `The Content-Security-Policy in ${SECURITY_HEADERS_PATH} blocks an inline script of dist/index.html. Add ${missingHashes.join(" ")} to its script-src.`,
+  );
+}
 
 const siteFiles: Record<string, string | undefined> = {
   "robots.txt": robotsTxt(siteUrl),
@@ -48,6 +61,8 @@ for (const [name, content] of Object.entries(siteFiles)) {
   }
 }
 
+const pwa = await writePwaFiles(outdir);
+
 for (const output of result.outputs) {
   console.log(
     ` ${path.relative(process.cwd(), output.path)}  ${(output.size / 1024).toFixed(1)} KB`,
@@ -55,6 +70,9 @@ for (const output of result.outputs) {
 }
 console.log(
   ` Prerendered dist/index.html; wrote ${writtenSiteFiles.join(", ")}`,
+);
+console.log(
+  ` PWA: sw.js precaches ${pwa.precached} files, build ${pwa.buildId}`,
 );
 if (!siteUrl) {
   console.log(" SITE_URL is not set: no canonical link and no sitemap.xml");

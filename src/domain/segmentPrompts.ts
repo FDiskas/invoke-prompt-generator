@@ -19,13 +19,32 @@ export interface ResolvedSegment {
   editedByUser: boolean;
 }
 
+/**
+ * Which Segment a saved prompt belongs to: a part of one Scene. A Film-wide Segment number would
+ * hand the prompt to another Scene as soon as an earlier Scene gains or loses a Segment.
+ */
+export interface SegmentKey {
+  sceneId: string;
+  scenePart: number;
+}
+
+export type KeyedSegmentPrompt = SegmentKey &
+  Pick<SegmentPrompt, "fingerprint" | "text" | "editedByUser">;
+
+export function segmentKey(segment: Segment): SegmentKey {
+  return { sceneId: segment.sceneId, scenePart: segment.scenePart.index };
+}
+
+function belongsTo(saved: SegmentPrompt, key: SegmentKey): boolean {
+  return saved.sceneId === key.sceneId && saved.scenePart === key.scenePart;
+}
+
 export function resolveSegments(film: Film): ResolvedSegment[] {
   return deriveSegments(film).map((segment) => {
     const context = buildSegmentContext(film, segment);
     const fingerprint = segmentFingerprint(context);
-    const saved = film.segmentPrompts.find(
-      (prompt) => prompt.segmentIndex === segment.index,
-    );
+    const key = segmentKey(segment);
+    const saved = film.segmentPrompts.find((prompt) => belongsTo(prompt, key));
     if (!saved) {
       const prompt = buildTemplatePrompt(context);
       return {
@@ -49,27 +68,23 @@ export function resolveSegments(film: Film): ResolvedSegment[] {
   });
 }
 
-/** Saves `text` as the prompt of one Segment, replacing any older prompt for it. */
+/** Saves `prompt` as the prompt of its Segment, replacing any older prompt for it. */
 export function withSegmentPrompt(
   film: Film,
-  prompt: SegmentPrompt,
+  prompt: KeyedSegmentPrompt,
 ): SegmentPrompt[] {
   return [
-    ...film.segmentPrompts.filter(
-      (saved) => saved.segmentIndex !== prompt.segmentIndex,
-    ),
+    ...film.segmentPrompts.filter((saved) => !belongsTo(saved, prompt)),
     prompt,
-  ].sort((a, b) => a.segmentIndex - b.segmentIndex);
+  ];
 }
 
 /** Drops the saved prompt of one Segment, so it falls back to the template. */
 export function withoutSegmentPrompt(
   film: Film,
-  segmentIndex: number,
+  key: SegmentKey,
 ): SegmentPrompt[] {
-  return film.segmentPrompts.filter(
-    (saved) => saved.segmentIndex !== segmentIndex,
-  );
+  return film.segmentPrompts.filter((saved) => !belongsTo(saved, key));
 }
 
 /** Marks a stale prompt as current without changing its text. */
@@ -78,7 +93,7 @@ export function keepSegmentPrompt(
   resolved: ResolvedSegment,
 ): SegmentPrompt[] {
   return withSegmentPrompt(film, {
-    segmentIndex: resolved.segment.index,
+    ...segmentKey(resolved.segment),
     fingerprint: resolved.fingerprint,
     text: resolved.prompt,
     editedByUser: resolved.editedByUser,

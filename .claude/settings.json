@@ -9,5 +9,17 @@
     },
     "enabledPlugins": {
         "coders@coders": true
+    },
+    "hooks": {
+        "UserPromptSubmit": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "echo 'Project rule: if this task touches a MiniMax H3 prompt (Segment Prompt text, a pasted prompt or workflow, src/domain/h3, promptTemplate, segmentPrompts, segmentContext, promptAssistant, or reference wiring in workflowBuilder), load the h3-prompt-writing skill with the Skill tool before any other work on it.'"
+                    }
+                ]
+            }
+        ]
     }
 }

@@ -6,6 +6,15 @@ export interface TitledText {
   body: string;
 }
 
+/** One continuity mode as the landing page compares it. */
+export interface ModeComparison {
+  title: string;
+  summary: string;
+  strengths: string[];
+  limits: string[];
+  bestFor: string;
+}
+
 export interface FaqEntry {
   question: string;
   answer: string;
@@ -13,12 +22,15 @@ export interface FaqEntry {
 
 export const PRODUCT_NAME = "Film Scene Builder";
 export const APP_PATH = "app/";
+/** The landing page as seen from the app, which lives one folder below it. */
+export const LANDING_PATH_FROM_APP = "../";
 export const DEFAULT_INVOKE_URL = "http://localhost:9090";
 /** Stands for the page origin where the real one is not known: in prerendered HTML and in llms.txt without a site URL. */
 export const ORIGIN_PLACEHOLDER = "https://your-film-scene-builder.example";
 
 export const SECTION_IDS = {
   howItWorks: "how-it-works",
+  modes: "continuity-modes",
   invoke: "invoke-setup",
   privacy: "privacy",
   faq: "faq",
@@ -32,6 +44,31 @@ export function usageSteps(): TitledText[] {
     { title: t.landingStepPromptsTitle, body: t.landingStepPromptsBody },
     { title: t.landingStepExportTitle, body: t.landingStepExportBody },
     { title: t.landingStepRenderTitle, body: t.landingStepRenderBody },
+  ];
+}
+
+export function continuityModes(): ModeComparison[] {
+  return [
+    {
+      title: t.landingModeFrameChainTitle,
+      summary: t.landingModeFrameChainSummary,
+      strengths: [
+        t.landingModeFrameChainStrength1,
+        t.landingModeFrameChainStrength2,
+      ],
+      limits: [t.landingModeFrameChainLimit1, t.landingModeFrameChainLimit2],
+      bestFor: t.landingModeFrameChainBestFor,
+    },
+    {
+      title: t.landingModeReferenceTitle,
+      summary: t.landingModeReferenceSummary,
+      strengths: [
+        t.landingModeReferenceStrength1,
+        t.landingModeReferenceStrength2,
+      ],
+      limits: [t.landingModeReferenceLimit1, t.landingModeReferenceLimit2],
+      bestFor: t.landingModeReferenceBestFor,
+    },
   ];
 }
 
@@ -61,9 +98,14 @@ export function faqEntries(): FaqEntry[] {
       answer: t.landingFaqNeedInvokeAnswer,
     },
     { question: t.landingFaqModelsQuestion, answer: t.landingFaqModelsAnswer },
+    { question: t.landingFaqModesQuestion, answer: t.landingFaqModesAnswer },
     { question: t.landingFaqLengthQuestion, answer: t.landingFaqLengthAnswer },
     { question: t.landingFaqCorsQuestion, answer: t.landingFaqCorsAnswer },
     { question: t.landingFaqDataQuestion, answer: t.landingFaqDataAnswer },
+    {
+      question: t.landingFaqOfflineQuestion,
+      answer: t.landingFaqOfflineAnswer,
+    },
     { question: t.landingFaqRenderQuestion, answer: t.landingFaqRenderAnswer },
   ];
 }

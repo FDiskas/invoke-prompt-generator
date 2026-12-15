@@ -1,3 +1,4 @@
+import { mentionedNames, renameMentions } from "./characterMentions";
 import { estimateDialogueSeconds, splitTextInHalf } from "./dialogue";
 import { newId } from "./factories";
 import {
@@ -13,7 +14,9 @@ import type {
   Film,
   Scene,
   Sound,
+  TimedItem,
 } from "./schema";
+import { totalSceneSeconds } from "./validation";
 
 export interface TrackItems {
   dialogueLines: DialogueLine;
@@ -80,12 +83,69 @@ export function moveScene(film: Film, sceneId: string, offset: number): Film {
   return { ...film, scenes };
 }
 
-/** Sets the Film duration to the sum of its Scenes. */
+/**
+ * Moves a Scene to `toIndex` of the Scene list as it is before the move: 0 puts it first, the
+ * Scene count puts it last. Its own index or the one after it changes nothing.
+ */
+export function moveSceneTo(
+  film: Film,
+  sceneId: string,
+  toIndex: number,
+): Film {
+  const from = film.scenes.findIndex((scene) => scene.id === sceneId);
+  const to = Math.min(Math.max(toIndex, 0), film.scenes.length);
+  if (from < 0 || to === from || to === from + 1) {
+    return film;
+  }
+  const scenes = [...film.scenes];
+  const [moved] = scenes.splice(from, 1);
+  if (moved) {
+    scenes.splice(to > from ? to - 1 : to, 0, moved);
+  }
+  return { ...film, scenes };
+}
+
+export const MIN_SCENE_SECONDS = 1;
+const HUNDREDTHS = 100;
+
+/**
+ * Keeps the Film in step with its Scenes: the Film lasts as long as its Scenes, every Timeline item
+ * ends inside its Scene, and Film music ends inside the Film. An item that would start too close
+ * to the end to keep its minimum length is dropped.
+ */
 export function fitFilmToScenes(film: Film): Film {
-  const total = film.scenes.reduce((sum, scene) => sum + scene.durationSec, 0);
-  return total > 0
-    ? { ...film, durationSec: Math.round(total * 100) / 100 }
-    : film;
+  const total = totalSceneSeconds(film);
+  if (total <= 0) {
+    return film;
+  }
+  return {
+    ...film,
+    durationSec: Math.round(total * HUNDREDTHS) / HUNDREDTHS,
+    scenes: film.scenes.map(fitItemsToScene),
+    ...(film.music ? { music: endingBy(film.music, total) } : {}),
+  };
+}
+
+function fitItemsToScene(scene: Scene): Scene {
+  const end = scene.durationSec;
+  const dialogueLines = endingBy(scene.dialogueLines, end);
+  const sounds = endingBy(scene.sounds, end);
+  const cameraMoves = endingBy(scene.cameraMoves, end);
+  const unchanged =
+    dialogueLines === scene.dialogueLines &&
+    sounds === scene.sounds &&
+    cameraMoves === scene.cameraMoves;
+  return unchanged ? scene : { ...scene, dialogueLines, sounds, cameraMoves };
+}
+
+/** Items shortened to end by `endSec`; the same array when every item already does. */
+function endingBy<T extends TimedItem>(items: T[], endSec: number): T[] {
+  if (items.every((item) => item.endSec <= endSec)) {
+    return items;
+  }
+  return items
+    .filter((item) => item.startSec <= endSec - MIN_ITEM_SECONDS)
+    .map((item) => (item.endSec > endSec ? { ...item, endSec } : item));
 }
 
 export function addCharacterToScene(
@@ -268,6 +328,45 @@ export function splitDialogueLine(
 
 export function addCharacter(film: Film, character: Character): Film {
   return { ...film, characters: [...film.characters, character] };
+}
+
+/** Sets a Scene's description and adds every Character it mentions to the Scene. */
+export function setSceneDescription(
+  film: Film,
+  sceneId: string,
+  description: string,
+): Film {
+  const mentioned = new Set(mentionedNames(description));
+  const described = updateScene(film, sceneId, { description });
+  return film.characters
+    .filter((character) => mentioned.has(character.name))
+    .reduce(
+      (current, character) =>
+        addCharacterToScene(current, sceneId, character.id),
+      described,
+    );
+}
+
+/** Renames a Character and the mentions of it in every Scene description. */
+export function renameCharacter(
+  film: Film,
+  characterId: string,
+  name: string,
+): Film {
+  const oldName = film.characters.find(
+    (character) => character.id === characterId,
+  )?.name;
+  const renamed = updateCharacter(film, characterId, { name });
+  if (oldName === undefined || oldName === name) {
+    return renamed;
+  }
+  return {
+    ...renamed,
+    scenes: renamed.scenes.map((scene) => ({
+      ...scene,
+      description: renameMentions(scene.description, oldName, name),
+    })),
+  };
 }
 
 export function updateCharacter(

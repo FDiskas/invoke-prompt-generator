@@ -7,7 +7,13 @@ import type {
   TimedItem,
 } from "./schema";
 import {
-  CROSSFADE_FRAMES,
+  type ClipJoin,
+  joinOverlapFrames,
+  SEAMLESS_JOIN,
+  sceneJoin,
+} from "./sceneTransition";
+import {
+  MAX_GENERATED_FRAMES,
   MAX_SEGMENT_FRAMES,
   secondsToFrames,
   snapUpToFrameGrid,
@@ -38,6 +44,8 @@ export interface Segment {
   filmStartFrame: number;
   /** Frames this Segment contributes to the Film. */
   frameCount: number;
+  /** How the clip joins the previous Segment's clip; undefined for the Film's first Segment. */
+  join?: ClipJoin;
   /** Frames at the head that the crossfade shares with the previous Segment. */
   headOverlapFrames: number;
   /** Frame count H3 renders, on the 17n+5 grid; the clip is trimmed down to `frameCount + headOverlapFrames`. */
@@ -60,10 +68,12 @@ export function deriveSegments(film: Film): Segment[] {
   let filmCursor = 0;
   film.scenes.forEach((scene, sceneIndex) => {
     const sceneFrames = secondsToFrames(scene.durationSec);
-    const spans = findSegmentBoundaries(scene);
+    const firstJoin = sceneIndex === 0 ? undefined : sceneJoin(scene);
+    const spans = findSegmentBoundaries(scene, firstSpanMaxFrames(firstJoin));
     spans.forEach((span, spanIndex) => {
       const index = segments.length;
-      const headOverlapFrames = index === 0 ? 0 : CROSSFADE_FRAMES;
+      const join = spanIndex === 0 ? firstJoin : SEAMLESS_JOIN;
+      const headOverlapFrames = join ? joinOverlapFrames(join) : 0;
       const frameCount = span.endFrame - span.startFrame;
       segments.push({
         index,
@@ -71,6 +81,7 @@ export function deriveSegments(film: Film): Segment[] {
         sceneIndex,
         filmStartFrame: filmCursor + span.startFrame,
         frameCount,
+        ...(join ? { join } : {}),
         headOverlapFrames,
         generatedFrames: snapUpToFrameGrid(frameCount + headOverlapFrames),
         start: segmentStart(scene, index, spanIndex),
@@ -84,6 +95,12 @@ export function deriveSegments(film: Film): Segment[] {
     filmCursor += sceneFrames;
   });
   return segments;
+}
+
+/** A long crossfade into a Scene leaves less of H3's frame budget for the Scene's first Segment. */
+function firstSpanMaxFrames(join: ClipJoin | undefined): number {
+  const overlap = join ? joinOverlapFrames(join) : 0;
+  return Math.min(MAX_SEGMENT_FRAMES, MAX_GENERATED_FRAMES - overlap);
 }
 
 function segmentStart(
@@ -123,8 +140,14 @@ function clipItems<T extends TimedItem>(
     }));
 }
 
-/** Splits one Scene into frame spans that never cut through a Dialogue Line. */
-export function findSegmentBoundaries(scene: Scene): FrameSpan[] {
+/**
+ * Splits one Scene into frame spans that never cut through a Dialogue Line. The first span may be
+ * shorter than the others, to leave room for the crossfade head of the Scene's transition.
+ */
+export function findSegmentBoundaries(
+  scene: Scene,
+  firstSpanMaxFrames = MAX_SEGMENT_FRAMES,
+): FrameSpan[] {
   const sceneFrames = secondsToFrames(scene.durationSec);
   const dialogueSpans = scene.dialogueLines.map(toFrameSpan);
   const naturalBreaks = collectNaturalBreaks(scene, sceneFrames);
@@ -138,6 +161,7 @@ export function findSegmentBoundaries(scene: Scene): FrameSpan[] {
   while (cursor < sceneFrames) {
     const end = nextBoundary({
       cursor,
+      maxFrames: cursor === 0 ? firstSpanMaxFrames : MAX_SEGMENT_FRAMES,
       sceneFrames,
       naturalBreaks,
       isInsideDialogue,
@@ -163,18 +187,17 @@ function collectNaturalBreaks(scene: Scene, sceneFrames: number): number[] {
 
 interface BoundarySearch {
   cursor: number;
+  /** Longest span that may start at `cursor`. */
+  maxFrames: number;
   sceneFrames: number;
   naturalBreaks: readonly number[];
   isInsideDialogue: (frame: number) => boolean;
 }
 
-function nextBoundary({
-  cursor,
-  sceneFrames,
-  naturalBreaks,
-  isInsideDialogue,
-}: BoundarySearch): number {
-  const limit = cursor + MAX_SEGMENT_FRAMES;
+function nextBoundary(search: BoundarySearch): number {
+  const { cursor, maxFrames, sceneFrames, naturalBreaks, isInsideDialogue } =
+    search;
+  const limit = cursor + maxFrames;
   if (sceneFrames <= limit) {
     return sceneFrames;
   }
@@ -188,24 +211,25 @@ function nextBoundary({
   if (furthestNatural !== undefined) {
     return furthestNatural;
   }
-  return evenSplitBoundary(cursor, sceneFrames, isInsideDialogue);
+  return evenSplitBoundary(search);
 }
 
 /** Without a natural break, cut where the rest of the Scene splits into equal pieces, moved off any Dialogue Line. */
-function evenSplitBoundary(
-  cursor: number,
-  sceneFrames: number,
-  isInsideDialogue: (frame: number) => boolean,
-): number {
+function evenSplitBoundary({
+  cursor,
+  maxFrames,
+  sceneFrames,
+  isInsideDialogue,
+}: BoundarySearch): number {
   const remaining = sceneFrames - cursor;
   const pieces = Math.ceil(remaining / MAX_SEGMENT_FRAMES);
-  const preferred = cursor + Math.ceil(remaining / pieces);
+  const limit = cursor + maxFrames;
+  const preferred = Math.min(limit, cursor + Math.ceil(remaining / pieces));
   for (let frame = preferred; frame > cursor; frame--) {
     if (!isInsideDialogue(frame)) {
       return frame;
     }
   }
-  const limit = cursor + MAX_SEGMENT_FRAMES;
   for (let frame = preferred + 1; frame <= limit; frame++) {
     if (!isInsideDialogue(frame)) {
       return frame;

@@ -4,6 +4,7 @@ import {
   backgroundMusic,
   type CharacterNaming,
   describeShots,
+  opensNextScene,
   sceneAction,
   shotOneFraming,
   shotOneOpening,
@@ -19,10 +20,12 @@ const BY_NAME: CharacterNaming = {
   refer: (name) => name,
 };
 
-function keyframeAnchor(start: SegmentContext["start"]): string {
-  switch (start) {
+function keyframeAnchor(context: SegmentContext): string {
+  switch (context.start) {
     case "previousSegment":
-      return " It continues seamlessly from <Picture 1>, keeping the characters' appearance, clothing, positions, lighting and motion.";
+      return opensNextScene(context)
+        ? " It begins from <Picture 1>, the last frame of the previous scene, keeping the characters' appearance, clothing and the lighting; from there the action of this scene begins."
+        : " It continues seamlessly from <Picture 1>, keeping the characters' appearance, clothing, positions, lighting and motion.";
     case "sceneImage":
       return " It begins from <Picture 1>, keeping its subjects, composition and lighting.";
     case "text":
@@ -38,8 +41,8 @@ export function buildBasePrompt(context: SegmentContext): string {
     : capitalized(framing);
   const opening = shotOneOpening(
     styled,
-    keyframeAnchor(context.start),
-    sceneAction(context),
+    keyframeAnchor(context),
+    sceneAction(context, BY_NAME),
   );
   const description = describeShots({ context, naming: BY_NAME, opening }).join(
     " ",

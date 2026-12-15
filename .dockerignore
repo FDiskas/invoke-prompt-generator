@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.claude
+.agents
+.devcontainer
+.vscode
+.idea
+.env
+.env.*
+*.log
+*.tsbuildinfo
+Dockerfile
+.dockerignore

@@ -1,4 +1,6 @@
+import "../lib/zodWithoutEval";
 import { createRoot, hydrateRoot, type Root } from "react-dom/client";
+import { registerServiceWorker } from "../pwa/registerServiceWorker";
 import { LandingRoot } from "./LandingPage";
 import "../index.css";
 
@@ -16,3 +18,6 @@ if (hotData.root) {
   hotData.root = createRoot(container);
   hotData.root.render(page);
 }
+
+// The landing page loads network-first, so it needs no reload when a new version takes over.
+registerServiceWorker({ scriptPath: "./sw.js" });

@@ -95,4 +95,12 @@ describe("llmsTxt", () => {
   test("links the app with an absolute URL", () => {
     expect(llmsTxt(SITE)).toContain(`(${SITE}app/)`);
   });
+
+  test("describes both continuity modes", () => {
+    const text = llmsTxt(SITE);
+    expect([
+      text.includes("### Frame chain (FL2VA, default)"),
+      text.includes("### Reference (Ref2VA)"),
+    ]).toEqual([true, true]);
+  });
 });

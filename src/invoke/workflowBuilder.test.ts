@@ -52,6 +52,23 @@ function sourcesInto(
     .map((e) => e.source);
 }
 
+/** A one-Scene Film in reference mode whose Character has a reference image. */
+function referenceFilm(sceneSeconds = 20): Film {
+  const base = withCharacter(filmWithScenes([sceneSeconds]), "Jonas");
+  const character = { ...base.characters[0]!, referenceImageId: "face" };
+  return updateScene(
+    { ...base, characters: [character], continuityMode: "reference" },
+    0,
+    { characterIds: [character.id] },
+  );
+}
+
+function imageReferenceDetails(workflow: WorkflowJson): unknown[] {
+  return nodesOfType(workflow, "minimax_h3_image_reference").map(
+    (node) => node.data.inputs.detail?.value,
+  );
+}
+
 describe("buildFilmWorkflow", () => {
   test("uses the workflow schema version Invoke v7 accepts", () => {
     expect(build(filmWithScenes([5])).meta.version).toBe("4.0.0");
@@ -175,30 +192,13 @@ describe("buildFilmWorkflow", () => {
   });
 
   test("reference mode never mixes frame and reference conditioning", () => {
-    const base = withCharacter(filmWithScenes([20]), "Jonas");
-    const character = { ...base.characters[0]!, referenceImageId: "face" };
-    const film = updateScene(
-      { ...base, characters: [character], continuityMode: "reference" },
-      0,
-      {
-        characterIds: [character.id],
-      },
-    );
     expect(
-      nodesOfType(build(film), "minimax_h3_frame_conditioning"),
+      nodesOfType(build(referenceFilm()), "minimax_h3_frame_conditioning"),
     ).toHaveLength(0);
   });
 
   test("reference mode conditions every Segment on references", () => {
-    const base = withCharacter(filmWithScenes([20]), "Jonas");
-    const character = { ...base.characters[0]!, referenceImageId: "face" };
-    const film = updateScene(
-      { ...base, characters: [character], continuityMode: "reference" },
-      0,
-      {
-        characterIds: [character.id],
-      },
-    );
+    const film = referenceFilm();
     const segments = resolveSegments(film).length;
     expect(
       nodesOfType(build(film), "minimax_h3_reference_conditioning"),
@@ -364,5 +364,100 @@ describe("buildFilmWorkflow", () => {
       { characterIds: [jonas?.id ?? ""] },
     );
     expect(nodesOfType(build(film), "minimax_h3_lora_loader")).toHaveLength(1);
+  });
+});
+
+describe("image reference detail follows the Film quality", () => {
+  const ONE_SEGMENT_SECONDS = 5;
+
+  test.each(["low", "medium"] as const)(
+    "%s quality scales image references to the generation size",
+    (quality) => {
+      const details = imageReferenceDetails(
+        build({ ...referenceFilm(ONE_SEGMENT_SECONDS), quality }),
+      );
+      expect(details).toEqual(["match"]);
+    },
+  );
+
+  test.each(["high", "ultra"] as const)(
+    "%s quality gives image references their full detail",
+    (quality) => {
+      const details = imageReferenceDetails(
+        build({ ...referenceFilm(ONE_SEGMENT_SECONDS), quality }),
+      );
+      expect(details).toEqual(["max"]);
+    },
+  );
+
+  test("a Scene start image gets the same detail as Character images", () => {
+    const film = updateScene(
+      { ...referenceFilm(ONE_SEGMENT_SECONDS), quality: "high" },
+      0,
+      { startImageId: "room" },
+    );
+    expect(imageReferenceDetails(build(film))).toEqual(["max", "max"]);
+  });
+});
+
+describe("Scene transitions in the workflow", () => {
+  function concatTransitions(film: Film) {
+    return nodesOfType(build(film), "video_concat").map((node) => [
+      node.data.inputs.transition?.value,
+      node.data.inputs.transition_frames?.value,
+    ]);
+  }
+
+  test("seamless Scenes share one crossfade node", () => {
+    expect(concatTransitions(filmWithScenes([10, 10, 10]))).toEqual([
+      ["crossfade", 4],
+    ]);
+  });
+
+  test("a cut between Scenes gets a node of its own", () => {
+    const film = updateScene(filmWithScenes([10, 10, 10]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(concatTransitions(film)).toEqual([
+      ["cut", 0],
+      ["crossfade", 4],
+    ]);
+  });
+
+  test("a fade through black uses its length in frames", () => {
+    const film = updateScene(filmWithScenes([10, 10]), 1, {
+      transition: { kind: "fadeThroughBlack", durationSec: 1 },
+    });
+    expect(concatTransitions(film)).toEqual([["fade_through_black", 24]]);
+  });
+
+  test("only the last concat node is the Film in the gallery", () => {
+    const film = updateScene(filmWithScenes([10, 10, 10]), 1, {
+      transition: { kind: "cut" },
+    });
+    expect(
+      nodesOfType(build(film), "video_concat").map((node) => [
+        node.data.label,
+        node.data.isIntermediate,
+      ]),
+    ).toEqual([
+      ["Film part 1", true],
+      ["Film", false],
+    ]);
+  });
+
+  test("a later concat node continues from the earlier one", () => {
+    const film = updateScene(filmWithScenes([10, 10, 10]), 1, {
+      transition: { kind: "cut" },
+    });
+    const workflow = build(film);
+    const [first, last] = nodesOfType(workflow, "video_concat");
+    let collect = sourcesInto(workflow, last?.id ?? "", "videos")[0];
+    let firstItem = "";
+    while (collect) {
+      firstItem = sourcesInto(workflow, collect, "item")[0] ?? "";
+      collect = sourcesInto(workflow, collect, "collection")[0];
+    }
+    expect(firstItem).toBe(first?.id ?? "missing");
   });
 });

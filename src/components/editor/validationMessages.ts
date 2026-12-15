@@ -1,5 +1,6 @@
 import type { Film } from "@/domain/schema";
-import type { ValidationIssue } from "@/domain/validation";
+import type { ResolvedSegment } from "@/domain/segmentPrompts";
+import type { FilmNotice, ValidationIssue } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
 import type { InvokeSetupIssue } from "@/invoke/invokeSetup";
 
@@ -62,4 +63,20 @@ export function invokeSetupMessage(issue: InvokeSetupIssue): string {
     case "invokeLoraMissing":
       return withParams(t.issueInvokeLoraMissing, { name: issue.name });
   }
+}
+
+export function stalePromptMessage({
+  segment,
+  context,
+}: ResolvedSegment): string {
+  return withParams(t.issueStalePrompt, {
+    number: segment.index + 1,
+    scene: context.sceneTitle,
+  });
+}
+
+export function filmNoticeMessage(notice: FilmNotice): string {
+  return withParams(t.issueCharacterImagesUnused, {
+    names: notice.names.join(", "),
+  });
 }

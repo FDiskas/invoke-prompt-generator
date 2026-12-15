@@ -3,7 +3,7 @@ name: invoke-v7-video-nodes
 description: InvokeAI 7.0 video/audio nodes — MiniMax H3 local model limits, LoRA, chaining and concat; no TTS or audio mixing
 keywords: [minimax-h3, video, audio, lora, concat, frame-extract, tts, ltx2, wan]
 source: research of invoke-ai/InvokeAI tag v7.0.0 (invokeai/app/invocations/), released 2026-12-06
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 ### Rule / Fact
@@ -11,8 +11,12 @@ updated: 2026-12-14
 - H3 generates video **with audio**. 24 fps, 90–345 frames on a 17n+5 grid (~3.75–14.38 s). Resolutions: 768 highres, 768 lowres, 544p, 480p; aspect 1:4–4:1, 32 px grid.
 - Chaining: `video_frame_extract` with `frame_index: -1` gives last frame. `video_concat` joins clips (cut/crossfade) and merges their audio into one AAC track.
 - **No** TTS, music, or audio-mix nodes. No Hailuo / MiniMax API nodes. Hosted providers are image-only.
+- `video_concat` 1.3.0: `transition` `cut|crossfade|fade_through_black` (default cut), `transition_frames` 0–240 (default 8), one setting for every join. Crossfade length = sum − frames per join; cut and fade_through_black keep the sum (fade takes frames//2 from the tail, rest from the head). See [[scene-transitions]].
 - `For`/`ForReturn` loop nodes exist (v7).
 - `minimax_h3_denoise` raises if `frame_conditioning` (FL2VA) and `reference_conditioning` (Ref2VA) are both wired; Ref2VA also needs the single-file Ref2VA transformer in the loader. See docs/adr/0002.
+- Ref2VA references (`minimax_h3/minimax_h3_reference.py`): `minimax_h3_image_reference.detail` is `max` (default, 2048 px short edge, "highest fidelity", slower) or `match` (scaled to the generation pixel area, e.g. ~480x848 at 480p 9:16). The text encoder gets the same resized images. Video references ignore `detail` (768-class canvas).
+- `minimax_h3_video_reference.conditioning`: `video_audio` (default) | `video` | `audio`. Labels are numbered per modality in list order; a video with sound adds `<Audio j>` before `<Video k>`. List order must be the same in text encoder and Reference Conditioning. Caps: 9 images, 3 videos, 3 audio, 12 total.
+- H3 native canvas is a 768 px short edge (max 768x1344); 480p and very few steps are off-distribution.
 - List order into `video_concat` / reference lists: chain `collect` nodes (`collect_k.collection` ← `collect_{k-1}.collection`, plus one `item`), as the bundled "Extend Video - MiniMax H3" workflow does.
 - `minimax_h3_denoise.num_frames` is a string enum ("90".."345"); `minimax_h3_reference_conditioning.num_frames` is an int and must match.
 

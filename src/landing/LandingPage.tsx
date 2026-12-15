@@ -1,19 +1,22 @@
 import {
   ArrowRightIcon,
-  ClapperboardIcon,
+  CheckIcon,
   DatabaseIcon,
   EyeOffIcon,
   FileJsonIcon,
+  MinusIcon,
   PlugIcon,
   ServerOffIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import { StrictMode } from "react";
+import { BrandLink } from "@/components/brand/BrandLink";
 import { Button } from "@/components/ui/button";
 import { translate as t } from "@/i18n/translate";
 import {
   APP_PATH,
+  continuityModes,
   faqEntries,
-  PRODUCT_NAME,
   privacyPoints,
   SECTION_IDS,
   usageSteps,
@@ -28,6 +31,7 @@ const PRIVACY_ICONS = [DatabaseIcon, ServerOffIcon, EyeOffIcon, PlugIcon];
 function SiteHeader() {
   const links = [
     { href: `#${SECTION_IDS.howItWorks}`, label: t.landingNavHowItWorks },
+    { href: `#${SECTION_IDS.modes}`, label: t.landingNavModes },
     { href: `#${SECTION_IDS.invoke}`, label: t.landingNavInvoke },
     { href: `#${SECTION_IDS.privacy}`, label: t.landingNavPrivacy },
     { href: `#${SECTION_IDS.faq}`, label: t.landingNavFaq },
@@ -35,10 +39,7 @@ function SiteHeader() {
   return (
     <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-6 px-4 sm:px-6">
-        <a href="./" className="flex items-center gap-2 font-semibold">
-          <ClapperboardIcon className="size-5" aria-hidden />
-          {PRODUCT_NAME}
-        </a>
+        <BrandLink href="./" />
         <nav aria-label={t.landingNavLabel} className="hidden flex-1 md:block">
           <ul className="flex gap-5 text-muted-foreground text-sm">
             {links.map((link) => (
@@ -63,6 +64,7 @@ function Hero() {
     { Icon: DatabaseIcon, text: t.landingFactStorage },
     { Icon: EyeOffIcon, text: t.landingFactNoTracking },
     { Icon: FileJsonIcon, text: t.landingFactExport },
+    { Icon: WifiOffIcon, text: t.landingFactOffline },
   ];
   return (
     <section className="mx-auto grid max-w-5xl items-center gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_minmax(0,26rem)]">
@@ -121,6 +123,63 @@ function HowItWorksSection() {
           </li>
         ))}
       </ol>
+    </Section>
+  );
+}
+
+function ModeList({
+  label,
+  items,
+  Icon,
+}: {
+  label: string;
+  items: readonly string[];
+  Icon: typeof CheckIcon;
+}) {
+  return (
+    <div className="mt-4">
+      <h4 className="font-medium text-sm">{label}</h4>
+      <ul className="mt-2 space-y-1.5 text-muted-foreground text-sm">
+        {items.map((item) => (
+          <li key={item} className="flex gap-2">
+            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {item}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ContinuityModesSection() {
+  return (
+    <Section
+      id={SECTION_IDS.modes}
+      title={t.landingModesTitle}
+      lead={t.landingModesLead}
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        {continuityModes().map((mode) => (
+          <article key={mode.title} className="rounded-xl border bg-card p-5">
+            <h3 className="font-semibold">{mode.title}</h3>
+            <p className="mt-2 text-sm leading-relaxed">{mode.summary}</p>
+            <ModeList
+              label={t.landingModesStrengths}
+              items={mode.strengths}
+              Icon={CheckIcon}
+            />
+            <ModeList
+              label={t.landingModesLimits}
+              items={mode.limits}
+              Icon={MinusIcon}
+            />
+            <p className="mt-4 text-sm">
+              <span className="font-medium">{t.landingModesBestFor}: </span>
+              <span className="text-muted-foreground">{mode.bestFor}</span>
+            </p>
+          </article>
+        ))}
+      </div>
     </Section>
   );
 }
@@ -184,6 +243,7 @@ export function LandingPage() {
       <main id={MAIN_ID}>
         <Hero />
         <HowItWorksSection />
+        <ContinuityModesSection />
         <InvokeSetupSection />
         <PrivacySection />
         <FaqSection />

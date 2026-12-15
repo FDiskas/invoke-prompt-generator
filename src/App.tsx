@@ -6,7 +6,9 @@ import { ConfirmDialogHost } from "@/components/feedback/confirmDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useAppUpdate } from "@/pwa/useAppUpdate";
 import { useAppStore } from "@/state/appStore";
+import { requestPersistentStorage } from "@/storage/persistentStorage";
 import "./index.css";
 
 const TOOLTIP_DELAY_MS = 300;
@@ -16,8 +18,11 @@ export function App() {
   const loadApp = useAppStore((state) => state.loadApp);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  useAppUpdate();
+
   useEffect(() => {
     void loadApp();
+    void requestPersistentStorage().catch(() => undefined);
   }, [loadApp]);
 
   const openSettings = () => setSettingsOpen(true);

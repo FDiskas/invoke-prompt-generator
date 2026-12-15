@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createFilm, newId } from "@/domain/factories";
+import { fitFilmToScenes } from "@/domain/filmEdits";
 import type { Film } from "@/domain/schema";
 import {
   EMPTY_MODEL_CATALOG,
@@ -54,6 +55,7 @@ interface AppState {
   openFilm(filmId: string): Promise<void>;
   closeFilm(): Promise<void>;
   removeFilm(filmId: string): Promise<void>;
+  /** Applies `change`, then keeps the Film length, items and Film music in step with the Scenes. */
   editFilm(change: (film: Film) => Film): void;
   select(selection: Selection): void;
   updateSettings(change: Partial<AppSettings>): Promise<void>;
@@ -141,7 +143,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (!current) {
       return;
     }
-    const film = { ...change(current), updatedAt: new Date().toISOString() };
+    const film = {
+      ...fitFilmToScenes(change(current)),
+      updatedAt: new Date().toISOString(),
+    };
     set({ film });
     scheduleAutosave(film);
   },

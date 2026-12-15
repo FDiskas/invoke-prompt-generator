@@ -1,3 +1,4 @@
+import { renderMentions } from "../characterMentions";
 import type { SegmentContext } from "../segmentContext";
 import {
   asSentence,
@@ -126,13 +127,27 @@ export function shotOneFraming(context: SegmentContext): string {
 }
 
 /**
- * What happens in the Scene, as the user wrote it. Only the Scene's first Segment carries it: a
- * later Segment continues from the previous clip, and the same action there would start again.
+ * What happens in the Scene, as the user wrote it, with each Character mention named the way the
+ * prompt format names Characters. Only the Scene's first Segment carries it: a later Segment
+ * continues from the previous clip, and the same action there would start again.
  */
-export function sceneAction(context: SegmentContext): string {
+export function sceneAction(
+  context: SegmentContext,
+  naming: CharacterNaming,
+): string {
   return context.scenePart.index === 0
-    ? asSentence(context.sceneDescription)
+    ? asSentence(
+        renderMentions(context.sceneDescription, (name) => naming.refer(name)),
+      )
     : "";
+}
+
+/**
+ * True when a Segment opens a new Scene from the previous Scene's last frame: the look carries on,
+ * but the new Scene's action must start, not the old motion continue.
+ */
+export function opensNextScene(context: SegmentContext): boolean {
+  return context.start === "previousSegment" && context.scenePart.index === 0;
 }
 
 /** [Shot 1]'s opening sentences: framing, how the clip starts, then the Scene's action. */

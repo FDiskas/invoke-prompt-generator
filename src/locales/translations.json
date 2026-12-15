@@ -1,7 +1,4 @@
 {
-  "appTitle": {
-    "en": "Film Scene Builder"
-  },
   "aspectRatio": {
     "en": "Aspect ratio"
   },
@@ -49,6 +46,9 @@
   },
   "catalogExportAll": {
     "en": "Export all"
+  },
+  "catalogHeading": {
+    "en": "Your films"
   },
   "catalogExportOne": {
     "en": "Export this film"
@@ -117,7 +117,7 @@
     "en": "Frame chain (FL2VA)"
   },
   "continuityFrameChainHint": {
-    "en": "Each segment starts from the last frame of the previous one. Character images are not used."
+    "en": "Each segment starts on the exact last frame of the previous one, so the joins are invisible. Character images are not used: faces and bodies come only from the appearance text and Character LoRAs, and can change between scenes."
   },
   "continuityMode": {
     "en": "Continuity mode"
@@ -126,7 +126,7 @@
     "en": "Reference (Ref2VA)"
   },
   "continuityReferenceHint": {
-    "en": "Each segment gets the end of the previous segment and the character images as references. Needs the Ref2VA transformer in Invoke."
+    "en": "Each segment gets the end of the previous segment, the scene start image and the character images as references, so characters keep their face and body across scenes. The joins are looser. Needs the Ref2VA transformer in Invoke."
   },
   "delete": {
     "en": "Delete"
@@ -173,17 +173,11 @@
   "exportWorkflow": {
     "en": "Export workflow"
   },
-  "filmDuration": {
-    "en": "Duration (s)"
-  },
-  "filmFitToScenes": {
-    "en": "Fit to scenes"
-  },
   "filmLoras": {
     "en": "Film LoRAs"
   },
   "filmScenesTotal": {
-    "en": "Scenes total: {seconds} s"
+    "en": "Duration: {seconds} s (sum of the scenes, set automatically)"
   },
   "filmSettings": {
     "en": "Film settings"
@@ -471,7 +465,7 @@
     "en": "Segment boundary"
   },
   "timelineZoomHint": {
-    "en": "Wheel: zoom · Shift+wheel: scroll"
+    "en": "Wheel: zoom · Side wheel, Shift+wheel or drag empty space: scroll"
   },
   "title": {
     "en": "Title"
@@ -636,13 +630,13 @@
     }
   },
   "exportDoneWithWarnings": {
-    "en": "Workflow exported with {count} warning(s). Check the Invoke form before you run it."
+    "en": "Workflow exported with {count} warning(s). Check the warning list before you run it in Invoke."
   },
   "fixOpenSettings": {
     "en": "Open Settings"
   },
   "sceneDescriptionHint": {
-    "en": "The core of the scene: place, mood and action in time order. Every Segment Prompt of the scene is written from it. \"Write prompts with AI\" translates it, adds detail and splits the action over the scene's segments."
+    "en": "The core of the scene: place, mood and action in time order. Every Segment Prompt of the scene is written from it. Mention a character with a tag below: @[Name] becomes the character's name, or its reference label in reference mode, and the character joins the scene. \"Write prompts with AI\" translates it, adds detail and splits the action over the scene's segments."
   },
   "landingMetaTitle": {
     "en": "Film Scene Builder – plan AI films on a timeline for Invoke and MiniMax H3"
@@ -717,7 +711,7 @@
     "en": "Add characters"
   },
   "landingStepCharactersBody": {
-    "en": "Give each character a name, an appearance, a voice and a language. Add a reference image or Character LoRAs to keep the character the same in every segment."
+    "en": "Give each character a name, an appearance, a voice and a language. In reference mode, a reference image keeps their face and body the same in every segment; in frame chain mode, use Character LoRAs and a detailed appearance."
   },
   "landingStepTimelineTitle": {
     "en": "Build the timeline"
@@ -880,5 +874,134 @@
   },
   "landingNavLabel": {
     "en": "Page sections"
+  },
+  "appUpdateReady": {
+    "en": "A new version of Film Scene Builder is ready."
+  },
+  "appUpdateReload": {
+    "en": "Save and reload"
+  },
+  "landingFaqOfflineQuestion": {
+    "en": "Does it work offline, and can I install it?"
+  },
+  "landingFaqOfflineAnswer": {
+    "en": "Yes. After the first visit the app works without internet, and you can install it from the browser menu as an app. A new version installs itself on the next visit. Rendering still needs your Invoke, and the Prompt Assistant needs the internet."
+  },
+  "landingFactOffline": {
+    "en": "Works offline and installs as an app"
+  },
+  "issueStalePrompt": {
+    "en": "Segment {number} (\"{scene}\"): its prompt was written before the timeline changed, and the export uses that old text. Write it again with AI, reset it, or keep it."
+  },
+  "sceneTransition": {
+    "en": "Transition from previous scene"
+  },
+  "transitionSeamless": {
+    "en": "Seamless (no visible join)"
+  },
+  "transitionCut": {
+    "en": "Cut"
+  },
+  "transitionCrossfade": {
+    "en": "Crossfade"
+  },
+  "transitionFadeThroughBlack": {
+    "en": "Fade through black"
+  },
+  "transitionDuration": {
+    "en": "Transition length (s)"
+  },
+  "transitionHint": {
+    "en": "How this scene joins the previous one in the final film. Invoke's Concatenate Videos node makes it. A crossfade or fade also covers the first and last moments of the two clips."
+  },
+  "sceneCopied": {
+    "en": "Scene copied. Select a scene and press Ctrl+V to paste the copy after it."
+  },
+  "sceneMoveHandle": {
+    "en": "Drag to move the scene"
+  },
+  "duplicateScene": {
+    "en": "Duplicate scene (Ctrl+D)"
+  },
+  "sceneMentionHint": {
+    "en": "Click to put a mention of this character at the cursor, or drag it into the text."
+  },
+  "sceneMentionNoCharacters": {
+    "en": "Add characters in the library to mention them here."
+  },
+  "characterAppearanceHint": {
+    "en": "Describe what must stay the same in every scene: age, face (shape, eyes, skin), hair (color, length, style), height, body build and clothing. These words go into every segment the character is in."
+  },
+  "issueCharacterImagesUnused": {
+    "en": "Frame chain mode does not use the images of {names}. Their face and body come only from the appearance text and Character LoRAs, so they can change between scenes. Reference mode gives H3 their images in every segment."
+  },
+  "fixUseReferenceMode": {
+    "en": "Use reference mode"
+  },
+  "landingNavModes": {
+    "en": "Modes"
+  },
+  "landingModesTitle": {
+    "en": "Two ways to keep the film continuous"
+  },
+  "landingModesLead": {
+    "en": "Each film uses one continuity mode. MiniMax H3 cannot start from the previous frame and use reference images in the same run, so you choose what matters more: seamless joins or characters that look the same in every scene. You can switch the mode in the film settings at any time."
+  },
+  "landingModesStrengths": {
+    "en": "Strengths"
+  },
+  "landingModesLimits": {
+    "en": "Limits"
+  },
+  "landingModesBestFor": {
+    "en": "Best for"
+  },
+  "landingModeFrameChainTitle": {
+    "en": "Frame chain (FL2VA, default)"
+  },
+  "landingModeFrameChainSummary": {
+    "en": "Each segment starts on the exact last frame of the previous segment, or on the scene's start image."
+  },
+  "landingModeFrameChainStrength1": {
+    "en": "Invisible joins: positions, light and motion carry on frame by frame."
+  },
+  "landingModeFrameChainStrength2": {
+    "en": "Works with the standard FL2VA transformer of the H3 model."
+  },
+  "landingModeFrameChainLimit1": {
+    "en": "Character reference images are not used. A character keeps their face and body only through the appearance text and Character LoRAs."
+  },
+  "landingModeFrameChainLimit2": {
+    "en": "A character who leaves the frame, or a new scene, can bring a different face, height or build."
+  },
+  "landingModeFrameChainBestFor": {
+    "en": "One place and one continuous action, or characters that have a trained Character LoRA."
+  },
+  "landingModeReferenceTitle": {
+    "en": "Reference (Ref2VA)"
+  },
+  "landingModeReferenceSummary": {
+    "en": "Each segment sees the end of the previous segment as a short video, plus the scene's start image and the reference image of every character in it."
+  },
+  "landingModeReferenceStrength1": {
+    "en": "Characters keep their face, hair, body and clothing across scenes, even after they leave the frame."
+  },
+  "landingModeReferenceStrength2": {
+    "en": "The scene's start image guides how each new scene begins."
+  },
+  "landingModeReferenceLimit1": {
+    "en": "Joins are looser: a segment continues the previous one but does not start on its exact last frame."
+  },
+  "landingModeReferenceLimit2": {
+    "en": "Needs the single-file Ref2VA transformer in Invoke, and a start image or a character image in the first scene."
+  },
+  "landingModeReferenceBestFor": {
+    "en": "Several scenes with the same characters."
+  },
+  "landingFaqModesQuestion": {
+    "en": "Frame chain or reference mode: which one should I use?"
+  },
+  "landingFaqModesAnswer": {
+    "en": "Use frame chain for one continuous action in one place: each segment starts on the previous segment's last frame, so the joins are invisible, but character images are not used. Use reference mode when the same characters appear in several scenes: every segment gets their reference images and keeps their face and body, but the joins are a little looser and Invoke needs the Ref2VA transformer."
   }
 }

@@ -16,6 +16,10 @@ _Avoid_: Shot, clip, sequence
 One uninterrupted clip that MiniMax H3 generates in a single run, at most ~14.4 s; the app derives Segments from Scenes, the user does not create them.
 _Avoid_: Chunk, part, clip
 
+**Scene Transition**:
+How a Scene joins the previous one in the final Film: seamless (the invisible join used inside a Scene), cut, crossfade or fade through black, with a length for the last two. Invoke's Concatenate Videos node makes it.
+_Avoid_: Effect, wipe, join
+
 **Segment Boundary**:
 The point where one Segment ends and the next starts; placed only at natural breaks (Scene change, Camera Move change, end of a Dialogue Line), never inside a Dialogue Line.
 _Avoid_: Cut, split

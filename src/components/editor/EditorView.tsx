@@ -1,10 +1,13 @@
 import {
+  type CollisionDetection,
   DndContext,
   type DragEndEvent,
   DragOverlay,
   type DragStartEvent,
   type Modifier,
   PointerSensor,
+  pointerWithin,
+  rectIntersection,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -17,6 +20,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { BrandLink } from "@/components/brand/BrandLink";
 import { IconButton } from "@/components/feedback/IconButton";
 import { ThemeToggle } from "@/components/feedback/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -25,13 +29,15 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { filmMusicOf } from "@/domain/filmMusic";
 import { type CopiedItem, copyItem } from "@/domain/itemCopies";
-import type { Film } from "@/domain/schema";
+import type { Film, Scene } from "@/domain/schema";
 import { resolveSegments } from "@/domain/segmentPrompts";
-import { validateFilm } from "@/domain/validation";
+import { filmNotices, validateFilm } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
-import { downloadFilmWorkflow } from "@/services/workflowExport";
+import { blocksExport } from "@/invoke/invokeSetup";
+import { LANDING_PATH_FROM_APP } from "@/landing/content";
 import { cn } from "@/lib/utils";
-import { useAppStore } from "@/state/appStore";
+import { downloadFilmWorkflow } from "@/services/workflowExport";
+import { type Selection, useAppStore } from "@/state/appStore";
 import { referencedImageIds } from "@/storage/catalogTransfer";
 import {
   applyDrop,
@@ -40,7 +46,13 @@ import {
   snappedFilmMusicStart,
   snappedItemStart,
 } from "./dropRules";
-import { selectedItem, selectedSceneId, useItemActions } from "./itemActions";
+import { FilmIssues } from "./FilmIssues";
+import {
+  selectedItem,
+  selectedSceneId,
+  useItemActions,
+  useSceneActions,
+} from "./itemActions";
 import { Inspector } from "./Inspector";
 import { Library } from "./Library";
 import { SegmentsPanel } from "./SegmentsPanel";
@@ -50,9 +62,7 @@ import {
   Timeline,
 } from "./Timeline";
 import { TimelineSplitter, useTimelineHeight } from "./TimelineSplitter";
-import { FilmIssues } from "./FilmIssues";
 import { useInvokeSetupIssues } from "./useInvokeSetupIssues";
-import { blocksExport } from "@/invoke/invokeSetup";
 
 const DRAG_ACTIVATION_PX = 5;
 const DEFAULT_PIXELS_PER_SECOND = 16;
@@ -62,6 +72,11 @@ function payloadLabel(film: Film, payload: DragPayload): string {
   switch (payload.kind) {
     case "newScene":
       return t.scene;
+    case "existingScene":
+      return (
+        film.scenes.find((scene) => scene.id === payload.sceneId)?.title ??
+        t.scene
+      );
     case "character":
       return (
         film.characters.find(
@@ -103,16 +118,40 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+/** What Ctrl+C keeps: a Timeline item, or a whole Scene. */
+type Clipboard =
+  { kind: "item"; item: CopiedItem } | { kind: "scene"; scene: Scene };
+
+function copySelection(
+  film: Film,
+  selection: Selection,
+): Clipboard | undefined {
+  const item = selectedItem(selection);
+  if (item) {
+    const copied = copyItem(film, item);
+    return copied && { kind: "item", item: copied };
+  }
+  if (selection.kind !== "scene") {
+    return undefined;
+  }
+  const scene = film.scenes.find(
+    (candidate) => candidate.id === selection.sceneId,
+  );
+  return scene && { kind: "scene", scene };
+}
+
 /**
- * Delete removes the selected Timeline item, Ctrl+D duplicates it, Ctrl+C and Ctrl+V copy it into
- * the selected Scene, and Escape returns to the Film settings.
+ * Delete removes the selected Timeline item. Ctrl+D duplicates the selected item or Scene. Ctrl+C
+ * copies it; Ctrl+V pastes an item into the selected Scene, or a Scene after the selected Scene
+ * (at the end when none is selected). Escape returns to the Film settings.
  */
 function useEditorShortcuts() {
   const select = useAppStore((state) => state.select);
-  const actions = useItemActions();
-  const latestActions = useRef(actions);
-  latestActions.current = actions;
-  const clipboard = useRef<CopiedItem | undefined>(undefined);
+  const itemActions = useItemActions();
+  const sceneActions = useSceneActions();
+  const latestActions = useRef({ item: itemActions, scene: sceneActions });
+  latestActions.current = { item: itemActions, scene: sceneActions };
+  const clipboard = useRef<Clipboard | undefined>(undefined);
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -130,19 +169,29 @@ function useEditorShortcuts() {
         item
       ) {
         event.preventDefault();
-        latestActions.current.remove(item);
+        latestActions.current.item.remove(item);
       } else if (withModifier && key === "d" && item) {
         event.preventDefault();
-        latestActions.current.duplicate(item);
-      } else if (withModifier && key === "c" && item && film) {
-        clipboard.current = copyItem(film, item);
-        toast(t.itemCopied);
+        latestActions.current.item.duplicate(item);
+      } else if (withModifier && key === "d" && selection.kind === "scene") {
+        event.preventDefault();
+        latestActions.current.scene.duplicate(selection.sceneId);
+      } else if (withModifier && key === "c" && film) {
+        const copied = copySelection(film, selection);
+        if (copied) {
+          clipboard.current = copied;
+          toast(copied.kind === "scene" ? t.sceneCopied : t.itemCopied);
+        }
       } else if (withModifier && key === "v" && clipboard.current) {
         event.preventDefault();
-        latestActions.current.paste(
-          clipboard.current,
-          selectedSceneId(selection),
-        );
+        pasteClipboard(clipboard.current, selectedSceneId(selection));
+      }
+    };
+    const pasteClipboard = (copied: Clipboard, sceneId: string | undefined) => {
+      if (copied.kind === "scene") {
+        latestActions.current.scene.paste(copied.scene, sceneId);
+      } else {
+        latestActions.current.item.paste(copied.item, sceneId);
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -196,6 +245,14 @@ function snapToTimeline(pixelsPerSecond: number): Modifier {
   };
 }
 
+/** A dragged Scene goes where the pointer is; other elements go where most of them overlap. */
+const dropTargetDetection: CollisionDetection = (args) => {
+  const payload = args.active.data.current as DragPayload | undefined;
+  return payload?.kind === "existingScene"
+    ? pointerWithin(args)
+    : rectIntersection(args);
+};
+
 function clampZoom(pixelsPerSecond: number): number {
   return Math.min(
     MAX_PIXELS_PER_SECOND,
@@ -225,6 +282,12 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   const segments = useSegments(film);
   const issues = useMemo(() => (film ? validateFilm(film) : []), [film]);
   const warnings = useInvokeSetupIssues(film);
+  const stalePrompts = useMemo(
+    () => segments.filter((resolved) => resolved.status === "stale"),
+    [segments],
+  );
+  const notices = useMemo(() => (film ? filmNotices(film) : []), [film]);
+  const warningCount = warnings.length + stalePrompts.length + notices.length;
   const modifiers = useMemo(
     () => [snapToTimeline(pixelsPerSecond)],
     [pixelsPerSecond],
@@ -268,10 +331,16 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
       return;
     }
     const translated = event.active.rect.current.translated;
+    const activator = event.activatorEvent;
+    const pointerX =
+      activator instanceof PointerEvent || activator instanceof MouseEvent
+        ? activator.clientX + event.delta.x
+        : (translated?.left ?? event.over.rect.left);
     const position = {
       atSec: translated
         ? (translated.left - event.over.rect.left) / pixelsPerSecond
         : 0,
+      pointerSec: (pointerX - event.over.rect.left) / pixelsPerSecond,
       deltaSec: event.delta.x / pixelsPerSecond,
       pixelsPerSecond,
     };
@@ -302,9 +371,9 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
     const pending = toast.loading(t.loading);
     try {
       await downloadFilmWorkflow(film, settings);
-      if (warnings.length > 0) {
+      if (warningCount > 0) {
         toast.warning(
-          withParams(t.exportDoneWithWarnings, { count: warnings.length }),
+          withParams(t.exportDoneWithWarnings, { count: warningCount }),
           { id: pending },
         );
       } else {
@@ -323,12 +392,18 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
     <DndContext
       sensors={sensors}
       modifiers={modifiers}
+      collisionDetection={dropTargetDetection}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveLabel("")}
     >
       <div className="flex h-screen w-full flex-col">
-        <header className="flex items-center gap-2 border-b bg-background px-3 py-2">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+          <BrandLink
+            href={LANDING_PATH_FROM_APP}
+            nameClassName="hidden xl:inline"
+          />
+          <Separator orientation="vertical" className="mx-2 h-6" />
           <IconButton
             label={t.backToCatalog}
             size="icon"
@@ -373,6 +448,8 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
               film={film}
               errors={issues}
               warnings={warnings}
+              stalePrompts={stalePrompts}
+              notices={notices}
               segmentCount={segments.length}
               onOpenSettings={onOpenSettings}
             />

@@ -121,3 +121,23 @@ function validateReferenceMode(film: Film): ValidationIssue[] {
     ? []
     : [{ code: "referenceModeNeedsReference" }];
 }
+
+/** Advice that does not block the export. */
+export type FilmNotice = { code: "characterImagesUnused"; names: string[] };
+
+/**
+ * In frame chain mode H3 never sees the Character images, so Characters that have one and appear in
+ * a Scene keep their look only through the appearance text and Character LoRAs.
+ */
+export function filmNotices(film: Film): FilmNotice[] {
+  if (film.continuityMode !== "frameChain") {
+    return [];
+  }
+  const inScenes = new Set(film.scenes.flatMap((scene) => scene.characterIds));
+  const names = film.characters
+    .filter(
+      (character) => character.referenceImageId && inScenes.has(character.id),
+    )
+    .map((character) => character.name);
+  return names.length > 0 ? [{ code: "characterImagesUnused", names }] : [];
+}

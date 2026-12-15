@@ -1,8 +1,8 @@
 ---
 name: timeline-placement-snapping
 description: Timeline tracks - no overlap on camera/dialogue, sounds stack in lanes, one Dialogue row per Character; snap to edges then grid
-keywords: [timeline, snapping, overlap, camera, dialogue, sound, zoom, dnd-kit]
-source: user requests 2026-12-14 (snapping, no camera overlap, wheel zoom, Character rows + splitter, Film music + duplicate)
+keywords: [timeline, snapping, overlap, camera, dialogue, sound, zoom, dnd-kit, pan, wheel, film duration, fit to scenes]
+source: user requests 2026-12-14 (snapping, no camera overlap, wheel zoom, Character rows + splitter, Film music + duplicate, pan)
 updated: 2026-12-14
 ---
 
@@ -15,7 +15,8 @@ updated: 2026-12-14
 - A splitter between Timeline and Segments panel sets the Timeline height (localStorage `editor.timelineHeight`); double-click fits to content.
 - Film music (`film.music`, `src/domain/filmMusic.ts`) is a Film-time row under all Scenes: items may overlap (stacked lanes), stay inside the Film, snap to Scene starts and other music edges. New Film music plays from the drop point to the Film end. `segmentContext` adds the overlapping part to each Segment as a music Sound.
 - Duplicate/copy/paste (`src/domain/itemCopies.ts`): Ctrl+D or the Inspector copy button puts a copy right after the original (nearest free gap on exclusive tracks); Ctrl+C / Ctrl+V pastes into the selected Scene at the same time from the Scene start; a pasted dialogue line brings its speaker into the Scene. The clipboard is in memory only.
-- Mouse wheel zooms the Timeline around the cursor; Shift+wheel scrolls.
+- Mouse wheel zooms the Timeline around the cursor. Shift+wheel and sideways wheel/trackpad (|deltaX| > |deltaY|) scroll natively. Dragging empty space (left button, not on `button`/`[role=button]`/inputs) or the middle button anywhere pans.
+- Film length follows the Scenes automatically: see [[film-length-auto-fit]].
 - Code: `src/domain/trackPlacement.ts`, `src/domain/timelineSnap.ts`, `src/domain/trackLanes.ts`, `src/components/editor/dropRules.ts`.
 
 ### Why

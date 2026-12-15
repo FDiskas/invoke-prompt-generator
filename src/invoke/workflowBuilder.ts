@@ -1,7 +1,8 @@
 import type { AspectRatio, Film, Lora, QualityLevel } from "@/domain/schema";
 import { findScene, presentCharacters } from "@/domain/segmentContext";
 import type { ResolvedSegment } from "@/domain/segmentPrompts";
-import { CROSSFADE_FRAMES, FPS } from "@/domain/timing";
+import { type ClipJoin, sameJoin } from "@/domain/sceneTransition";
+import { FPS } from "@/domain/timing";
 import { WorkflowGraph, type WorkflowJson } from "./workflowGraph";
 import type { ChosenModels } from "./invokeModels";
 import {
@@ -17,6 +18,17 @@ const TARGET_RESOLUTION: Record<QualityLevel, string> = {
   ultra: "768 highres",
 };
 
+/**
+ * Image reference size: `max` is a 2048 px short edge (best likeness, slower); `match` scales the
+ * image to the generation size. Only the high qualities pay for `max`.
+ */
+const REFERENCE_DETAIL: Record<QualityLevel, "max" | "match"> = {
+  low: "match",
+  medium: "match",
+  high: "max",
+  ultra: "max",
+};
+
 const TURBO_STEPS = 6;
 const FULL_STEPS = 50;
 /** Frames of the previous Segment's tail given to Ref2VA as a video reference. */
@@ -25,6 +37,8 @@ const REFERENCE_TAIL_FRAMES = 48;
 const FIRST_IMAGE_ROW = 4;
 /** Row of a Segment's "Film seed + Segment index" node, below everything else in its column. */
 const SEGMENT_SEED_ROW = 8;
+/** Row of the first `video_concat` node; each further transition run goes one row lower. */
+const FILM_ROW = 4;
 
 const SECTION = {
   model: "Model",
@@ -78,9 +92,12 @@ export class FilmWorkflowBuilder {
       throw new Error("A Film needs at least one Segment to export");
     }
     const shared = this.addSharedNodes();
-    const clips: Socket[] = [];
+    const clips: Clip[] = [];
     for (const resolved of segments) {
-      clips.push(this.addSegment(shared, resolved, clips.at(-1)));
+      clips.push({
+        video: this.addSegment(shared, resolved, clips.at(-1)?.video),
+        join: resolved.segment.join,
+      });
     }
     this.addFinalVideo(clips);
     return this.graph.toJson({
@@ -456,7 +473,7 @@ export class FilmWorkflowBuilder {
     const imageReference = (imageNode: string): Socket => {
       const reference = graph.addNode(
         "minimax_h3_image_reference",
-        { detail: "match" },
+        { detail: REFERENCE_DETAIL[this.film.quality] },
         { cell: [column, 6] },
       );
       graph.connect(imageNode, "image", reference, "image");
@@ -512,18 +529,84 @@ export class FilmWorkflowBuilder {
     return collection;
   }
 
-  private addFinalVideo(clips: readonly Socket[]): void {
-    if (clips.length < 2) {
-      return;
-    }
-    const collected = this.collectInOrder(clips, 0);
+  /**
+   * Joins the clips into the Film. `video_concat` applies one transition to every join, so each run
+   * of joins with the same transition gets its own node, and the nodes chain in order.
+   */
+  private addFinalVideo(clips: readonly Clip[]): void {
+    const runs = joinRuns(clips);
+    const column = clips.length + 1;
+    let film: Socket | undefined;
+    runs.forEach((run, runIndex) => {
+      const videos = film ? [film, ...run.videos] : run.videos;
+      const isLast = runIndex === runs.length - 1;
+      film = this.addConcat({
+        videos,
+        join: run.join,
+        label: isLast ? "Film" : `Film part ${runIndex + 1}`,
+        isIntermediate: !isLast,
+        cell: [column, FILM_ROW + runIndex],
+      });
+    });
+  }
+
+  private addConcat({
+    videos,
+    join,
+    label,
+    isIntermediate,
+    cell,
+  }: ConcatRequest): Socket {
+    const collected = this.collectInOrder(videos, cell[0]);
     const concat = this.graph.addNode(
       "video_concat",
-      { transition: "crossfade", transition_frames: CROSSFADE_FRAMES },
-      { label: "Film", isIntermediate: false, cell: [clips.length + 1, 4] },
+      { transition: join.transition, transition_frames: join.frames },
+      { label, isIntermediate, cell },
     );
     this.graph.connect(...collected, concat, "videos");
+    return [concat, "video"];
   }
+}
+
+interface Clip {
+  video: Socket;
+  /** How the clip joins the one before it; undefined for the first clip. */
+  join?: ClipJoin;
+}
+
+/** Clips that one `video_concat` node joins: every join in it has the same transition. */
+interface JoinRun {
+  join: ClipJoin;
+  videos: Socket[];
+}
+
+interface ConcatRequest {
+  videos: readonly Socket[];
+  join: ClipJoin;
+  label: string;
+  /** The final Film goes to the gallery; partial joins do not. */
+  isIntermediate: boolean;
+  cell: [column: number, row: number];
+}
+
+/** Groups the joins between clips into runs with the same transition. The first run also holds the first clip. */
+export function joinRuns(clips: readonly Clip[]): JoinRun[] {
+  const runs: JoinRun[] = [];
+  const [first, ...rest] = clips;
+  for (const clip of rest) {
+    const join = clip.join;
+    if (!join) {
+      throw new Error("Only the first clip may lack a join");
+    }
+    const current = runs.at(-1);
+    if (current && sameJoin(current.join, join)) {
+      current.videos.push(clip.video);
+    } else {
+      const lead = runs.length === 0 && first ? [first.video] : [];
+      runs.push({ join, videos: [...lead, clip.video] });
+    }
+  }
+  return runs;
 }
 
 interface SegmentWiring {

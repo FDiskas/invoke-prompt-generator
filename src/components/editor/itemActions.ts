@@ -8,7 +8,12 @@ import {
   type PlacedCopy,
   pasteItem,
 } from "@/domain/itemCopies";
-import type { Film } from "@/domain/schema";
+import {
+  duplicateScene,
+  pasteScene,
+  type PlacedScene,
+} from "@/domain/sceneCopies";
+import type { Film, Scene } from "@/domain/schema";
 import { translate as t } from "@/i18n/translate";
 import { type Selection, useAppStore } from "@/state/appStore";
 
@@ -69,5 +74,34 @@ export function useItemActions() {
       );
       select({ kind: "film" });
     },
+  };
+}
+
+function copyTitle(scene: Scene): string {
+  return `${scene.title} ${t.catalogCopySuffix}`;
+}
+
+/** Duplicate and paste for whole Scenes; selects the new Scene. */
+export function useSceneActions() {
+  const editFilm = useAppStore((state) => state.editFilm);
+  const select = useAppStore((state) => state.select);
+
+  function place(makeCopy: (film: Film) => PlacedScene | undefined) {
+    const film = useAppStore.getState().film;
+    const placed = film && makeCopy(film);
+    if (placed) {
+      editFilm(() => placed.film);
+      select({ kind: "scene", sceneId: placed.sceneId });
+    }
+  }
+
+  return {
+    duplicate: (sceneId: string) =>
+      place((film) => duplicateScene(film, sceneId, copyTitle)),
+    /** Pastes after `afterSceneId`, or at the end of the Film. */
+    paste: (scene: Scene, afterSceneId: string | undefined) =>
+      place((film) =>
+        pasteScene(film, scene, { title: copyTitle(scene), afterSceneId }),
+      ),
   };
 }

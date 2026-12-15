@@ -1,6 +1,14 @@
 - [i18n-vertimai](i18n-vertimai.md) — UI i18n uses the vertimai translate-template (translations.json key→{en,lt}); English default. tags: i18n, translations, vertimai, ui-language
-- [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue, Character rows, sound lanes, Film music row, duplicate/copy/paste, snapping, splitter. tags: timeline, snapping, music
+- [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue, Character rows, sound lanes, Film music row, duplicate/copy/paste, snapping, splitter pan/wheel. tags: timeline, snapping, music
 - [shadcn-cli-cn-import](shadcn-cli-cn-import.md) — shadcn CLI may import cn from "cn" package; fix to @/lib/utils. tags: shadcn, gotcha
 - [film-style](film-style.md) — Film Style opens Shot 1 of every Segment Prompt; Scene may override or turn off. tags: style, prompt, preset
 - [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); Scene description as backbone. tags: h3, prompt, ref2va, scene-description
 - [landing-prerender](landing-prerender.md) — / landing prerendered + hydrated, editor at /app/, shared SEO/llms.txt text, SITE_URL. tags: landing, seo, prerender, llms
+- [deployment-nginx](deployment-nginx.md) — Dokploy Dockerfile, nginx :8080, CSP inline-script hash guard, zod jitless, cache rules. tags: deploy, nginx, csp, dokploy
+- [pwa-auto-update](pwa-auto-update.md) — build-made sw.js precache, network-first pages, skipWaiting auto update, editor reload toast, storage.persist. tags: pwa, service-worker, offline
+- [segment-prompt-identity](segment-prompt-identity.md) — saved prompts keyed by sceneId+scenePart, legacy segmentIndex upgraded; stale prompts listed as warnings. tags: segment prompt, stale, upgrade
+- [scene-transitions](scene-transitions.md) — per-Scene transition (seamless/cut/crossfade/fade), video_concat runs, head overlap rules. tags: transition, concat, crossfade
+- [film-length-auto-fit](film-length-auto-fit.md) — Film length = sum of Scenes, items and Film music clipped, Scene resize from gesture start. tags: duration, fit, clip
+- [scene-move-copy](scene-move-copy.md) — Scene grip drag (half = before/after, start/end), Scene copy/paste/duplicate with new ids. tags: scene, reorder, copy
+- [character-mentions](character-mentions.md) — @[Name] mentions in Scene descriptions, tags insert/drag, rename, render as name or <Subject N>. tags: mention, character, description
+- [character-identity](character-identity.md) — keep Character face/body across Scenes: Ref2VA images, verbatim appearance, frame-chain notice. tags: identity, reference, appearance

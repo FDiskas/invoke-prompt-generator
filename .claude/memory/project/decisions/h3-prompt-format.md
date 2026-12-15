@@ -3,15 +3,16 @@ name: h3-prompt-format
 description: Segment Prompts use the official MiniMax H3 prompt format (T2VA/I2VA fields, Ref2VA six sections); rules come from the h3-prompt-writing skill
 keywords: [h3, prompt format, t2va, i2va, ref2va, segment prompt, prompt assistant, speaker id, shot]
 source: user decision 2026-12-14 (template + assistant, full guide text, Ref2VA format, music/voiceover/camera fields)
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 ### Rule / Fact
 - The rules live in `.agents/skills/h3-prompt-writing/references/base-en.txt` and `ref-en.txt` (`.claude/skills/h3-prompt-writing` is a symlink to it).
 - Template (`src/domain/promptTemplate.ts`, `src/domain/h3/`): frame-chain mode gives T2VA (text start) or I2VA (previous segment or Scene start image is `<Picture 1>`). Reference mode gives the six Ref2VA sections; it falls back to the base format when a Segment has no reference.
-- Ref2VA labels follow the workflow's reference order (`workflowBuilder.referenceSockets`): Scene start image = `<Picture 1>`, then Character images; previous clip tail = `<Video 1>`. Change both together.
+- Ref2VA labels follow the workflow's reference order (`workflowBuilder.referenceSockets`): Scene start image = `<Picture 1>`, then Character images; previous clip tail = `<Video 1>`, its sound = `<Audio 1>` (the tail reference is `video_audio`, so Invoke labels it). Every Ref2VA prompt with `<Video 1>` defines `<Audio 1>`, adds task type `audio reference` and an `<Audio 1>` retention line (`reference`, or `weak_reference` for a Scene with its own start image). Change both together.
 - Shots: a new shot type is a cut (`[Shot N] At MM:SS.mmm, …`); a new movement with the same type is camera motion in the shot. Speaker IDs (S1…) per Segment, in order of first speech. Dialogue is `<d>[Language] text</d>`.
 - The Scene description is the scene's backbone: the template puts it word for word after the [Shot 1] framing ("… frames the scene. <description>."), **only in the Scene's first Segment** (`Segment.scenePart.index === 0`); later parts continue from the previous clip. The Assistant must keep every action of it, in English, split over the Scene's Segments by `scenePart`, never repeated.
+- A Scene's first Segment that starts from the previous clip (`opensNextScene`: start previousSegment, scenePart 0) keeps the look but starts the new action: base anchor "It begins from <Picture 1>, the last frame of the previous scene…"; Ref2VA video role `nextScene`. Only later parts of a Scene say "keeping … positions … and motion".
 - Ambient Sounds → `overall_soundscape`; Sounds of kind music → `non_diegetic_music` (else `N/A`).
 - The Prompt Assistant gets the template draft per Segment plus the full guide text (the Ref2VA guide only in reference mode), imported as `.txt` from the skill folder.
 

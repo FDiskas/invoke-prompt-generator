@@ -4,7 +4,12 @@ import { filmWithScenes, withCharacter } from "@/domain/testFilm";
 import { applyDrop, type Drop } from "./dropRules";
 
 const PIXELS_PER_SECOND = 16;
-const AT_START = { atSec: 0, deltaSec: 0, pixelsPerSecond: PIXELS_PER_SECOND };
+const AT_START = {
+  atSec: 0,
+  pointerSec: 0,
+  deltaSec: 0,
+  pixelsPerSecond: PIXELS_PER_SECOND,
+};
 
 function sceneFilm() {
   const film = withCharacter(filmWithScenes([10]), "Jonas");
@@ -209,5 +214,90 @@ describe("applyDrop", () => {
       position: { ...AT_START, deltaSec: 9.8 },
     });
     expect(filmMusicOf(result)[0]?.startSec).toBe(10);
+  });
+});
+
+describe("dropping Scenes", () => {
+  /** Scenes of 10, 20 and 30 s: their lengths show their order. */
+  function threeScenes() {
+    return filmWithScenes([10, 20, 30]);
+  }
+
+  function lengths(film: ReturnType<typeof threeScenes>): number[] {
+    return film.scenes.map((scene) => scene.durationSec);
+  }
+
+  function dropSceneOn(
+    film: ReturnType<typeof threeScenes>,
+    {
+      moved,
+      target,
+      pointerSec,
+    }: { moved: number; target: number; pointerSec: number },
+  ) {
+    return drop(film, {
+      payload: { kind: "existingScene", sceneId: film.scenes[moved]?.id ?? "" },
+      target: {
+        kind: "sceneCharacters",
+        sceneId: film.scenes[target]?.id ?? "",
+      },
+      position: { ...AT_START, pointerSec },
+    });
+  }
+
+  test("a Scene dropped on the first half of the first Scene moves to the start", () => {
+    const film = threeScenes();
+    expect(
+      lengths(dropSceneOn(film, { moved: 2, target: 0, pointerSec: 2 })),
+    ).toEqual([30, 10, 20]);
+  });
+
+  test("a Scene dropped on the second half of the last Scene moves to the end", () => {
+    const film = threeScenes();
+    expect(
+      lengths(dropSceneOn(film, { moved: 0, target: 2, pointerSec: 20 })),
+    ).toEqual([20, 30, 10]);
+  });
+
+  test("a Scene dropped on the second half of the Scene before it stays", () => {
+    const film = threeScenes();
+    expect(
+      lengths(dropSceneOn(film, { moved: 1, target: 0, pointerSec: 8 })),
+    ).toEqual([10, 20, 30]);
+  });
+
+  test("a Scene dropped on the end zone moves to the end", () => {
+    const film = threeScenes();
+    const result = drop(film, {
+      payload: { kind: "existingScene", sceneId: film.scenes[0]?.id ?? "" },
+      target: { kind: "timelineEnd" },
+      position: AT_START,
+    });
+    expect(lengths(result)).toEqual([20, 30, 10]);
+  });
+
+  test("a moved Scene is selected", () => {
+    const film = threeScenes();
+    const sceneId = film.scenes[2]?.id ?? "";
+    const result = applyDrop(
+      film,
+      {
+        payload: { kind: "existingScene", sceneId },
+        target: { kind: "timelineEnd" },
+        position: AT_START,
+      },
+      "New scene",
+    );
+    expect(result.selection).toEqual({ kind: "scene", sceneId });
+  });
+
+  test("a new Scene dropped on the first half of a Scene goes before it", () => {
+    const film = threeScenes();
+    const result = drop(film, {
+      payload: { kind: "newScene" },
+      target: { kind: "sceneCharacters", sceneId: film.scenes[0]?.id ?? "" },
+      position: { ...AT_START, pointerSec: 1 },
+    });
+    expect(result.scenes[0]?.title).toBe("New scene");
   });
 });

@@ -4,6 +4,8 @@ export interface PointerResize {
   /** Converts pointer movement into the value's unit. */
   pixelsPerUnit: number;
   onResize: (value: number) => void;
+  /** Called once when the pointer is released. */
+  onEnd?: () => void;
   /** Direction that changes the value; horizontal by default. */
   axis?: "x" | "y";
 }
@@ -12,7 +14,7 @@ export interface PointerResize {
 export function startPointerResize(
   event: ReactPointerEvent,
   initialValue: number,
-  { pixelsPerUnit, onResize, axis = "x" }: PointerResize,
+  { pixelsPerUnit, onResize, onEnd, axis = "x" }: PointerResize,
 ): void {
   event.stopPropagation();
   event.preventDefault();
@@ -25,6 +27,7 @@ export function startPointerResize(
   const handleUp = () => {
     window.removeEventListener("pointermove", handleMove);
     window.removeEventListener("pointerup", handleUp);
+    onEnd?.();
   };
   window.addEventListener("pointermove", handleMove);
   window.addEventListener("pointerup", handleUp);

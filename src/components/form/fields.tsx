@@ -33,6 +33,8 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   type?: "text" | "password" | "url";
   placeholder?: string;
+  /** Called when the field loses focus, after the last change. */
+  onCommit?: () => void;
 }
 
 export function TextField({
@@ -41,6 +43,7 @@ export function TextField({
   onChange,
   type = "text",
   placeholder,
+  onCommit,
 }: TextFieldProps) {
   return (
     <Field label={label}>
@@ -49,6 +52,7 @@ export function TextField({
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onCommit}
       />
     </Field>
   );
@@ -58,6 +62,8 @@ interface NumberFieldProps {
   label: string;
   value: number;
   onChange: (value: number) => void;
+  /** Called when the field loses focus, after the last change. */
+  onCommit?: () => void;
   step?: number;
   min?: number;
 }
@@ -66,6 +72,7 @@ export function NumberField({
   label,
   value,
   onChange,
+  onCommit,
   step = 0.1,
   min = 0,
 }: NumberFieldProps) {
@@ -82,6 +89,7 @@ export function NumberField({
             onChange(parsed);
           }
         }}
+        onBlur={onCommit}
       />
     </Field>
   );

@@ -24,6 +24,31 @@ bun run build   # production build into dist/
 - The build also writes `robots.txt` and `llms.txt`. Set `SITE_URL` (for example `SITE_URL=https://films.example.com/ bun run build`) to add the canonical link, `og:url`, `sitemap.xml` and absolute URLs in `llms.txt`.
 - Landing page text lives in `src/locales/translations.json` (`landing*` keys). The page, its JSON-LD and `llms.txt` use the same text.
 
+## Offline use and updates (PWA)
+
+`bun run build` also makes the site an installable PWA ([src/pwa/](src/pwa/)):
+
+- `manifest.webmanifest` and PNG icons (drawn by the build from the favicon shapes; no image files in git). The installed app opens the editor.
+- `sw.js` precaches the pages, bundles, icons and manifest of this build. Pages load network-first, so online users always get the latest deployment; offline they get the precached copy. Bundles load cache-first. Requests to other origins (Invoke, Gemini, OpenAI) never go through the worker.
+- Auto update: every deployment gets a new cache (the build ID is a hash of the precached files). The new worker takes over at once and deletes old caches. The catalog reloads at once; the editor shows "Save and reload". Open pages check for updates when they become visible and every hour.
+- The app asks for persistent storage (`navigator.storage.persist()`), so the browser does not evict the films in IndexedDB.
+- The service worker is registered in production builds only, not on the dev server.
+
+## Deployment (Docker, Dokploy)
+
+The [Dockerfile](Dockerfile) runs `bun run verify` (type check and tests) and `bun run build`, then serves `dist/` with unprivileged nginx on port **8080**. The health check is `/healthz`.
+
+In Dokploy:
+
+1. Create an application with build type **Dockerfile**.
+2. Under build arguments, set `SITE_URL=https://<your-domain>/` (it adds the canonical link and `sitemap.xml`).
+3. Add the domain with container port `8080` and HTTPS on. Traefik terminates TLS; nginx only serves files.
+
+nginx files:
+
+- [nginx.conf](nginx.conf): long cache for hashed bundle files, `no-cache` for HTML and text files, so a new deployment shows at once.
+- [nginx-security-headers.conf](nginx-security-headers.conf): CSP and other security headers. The CSP allows the landing page's inline theme script by its hash. If you change that script, `bun run build` fails and prints the new hash to put in `script-src`.
+
 ## Connecting to Invoke (optional)
 
 The Invoke connection fills LoRA fields from your Invoke model list and uploads start and reference images. The browser calls the Invoke API directly, so Invoke must allow this page's origin (CORS).

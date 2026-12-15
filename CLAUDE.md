@@ -1,3 +1,12 @@
+## IMPORTANT: H3 prompts need the h3-prompt-writing skill
+
+Before any work that touches a MiniMax H3 prompt, load the `h3-prompt-writing` skill with the Skill tool, and follow its guide (`references/base-en.txt`, `references/ref-en.txt`). This is a hard rule, not a preference. It applies when you:
+
+- write, rewrite, review or debug a Segment Prompt, or a prompt the user pastes (also inside an exported `.workflow.json`);
+- explain why a generated video does not match its prompt (timing, subjects, identity, sound);
+- change code that builds or rewrites prompt text: `src/domain/h3/`, `src/domain/promptTemplate.ts`, `src/domain/segmentPrompts.ts`, `src/domain/segmentContext.ts`, `src/assistant/promptAssistant.ts`;
+- change how the workflow passes references, because the reference order sets the `<Picture N>` / `<Video N>` / `<Audio N>` labels (`src/invoke/workflowBuilder.ts`).
+
 Default to using Bun instead of Node.js.
 
 - Use `bun <file>` instead of `node <file>` or `ts-node <file>`

@@ -1,2 +1,2 @@
 - [invoke-v7/](invoke-v7/INDEX.md) — InvokeAI CE v7 workflow format and video/audio node facts. tags: invoke, workflow, json, minimax-h3, video
-- [decisions/](decisions/INDEX.md) — project decisions and gotchas: i18n, timeline layout/snapping, film style, H3 prompt format, shadcn CLI, landing prerender. tags: decisions, i18n, timeline, style, h3, shadcn, landing, seo
+- [decisions/](decisions/INDEX.md) — project decisions and gotchas: i18n, timeline layout/snapping, film style, H3 prompt format, shadcn CLI, landing prerender, deployment/nginx/CSP, PWA, segment prompt identity, scene transitions. tags: decisions, i18n, timeline, style, h3, shadcn, landing, seo, deploy, nginx, pwa

@@ -1,5 +1,6 @@
 import { translate as t } from "@/i18n/translate";
 import {
+  continuityModes,
   APP_PATH,
   DEFAULT_INVOKE_URL,
   faqEntries,
@@ -131,6 +132,18 @@ export function llmsTxt(siteUrl: SiteUrl): string {
   const numbered = usageSteps().map(
     (step, index) => `${index + 1}. **${step.title}.** ${step.body}`,
   );
+  const modes = continuityModes().flatMap((mode) => [
+    `### ${mode.title}`,
+    "",
+    mode.summary,
+    "",
+    ...mode.strengths.map(
+      (strength) => `- ${t.landingModesStrengths}: ${strength}`,
+    ),
+    ...mode.limits.map((limit) => `- ${t.landingModesLimits}: ${limit}`),
+    `- ${t.landingModesBestFor}: ${mode.bestFor}`,
+    "",
+  ]);
   const bullets = privacyPoints().map(
     (point) => `- **${point.title}.** ${point.body}`,
   );
@@ -151,6 +164,11 @@ export function llmsTxt(siteUrl: SiteUrl): string {
     "",
     ...numbered,
     "",
+    `## ${t.landingModesTitle}`,
+    "",
+    t.landingModesLead,
+    "",
+    ...modes,
     `## ${t.landingInvokeTitle}`,
     "",
     t.landingInvokeLead,

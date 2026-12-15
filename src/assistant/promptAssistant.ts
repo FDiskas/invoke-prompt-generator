@@ -16,6 +16,7 @@ export type DescriptionKind =
 const EXPAND_SYSTEM = `You help write prompts for MiniMax H3, a model that generates video with sound.
 Rewrite the user's text as a vivid, concrete English description for a video model.
 Translate it to English if needed. Keep every fact the user gave. Do not add story events or new characters.
+Text like @[Name] mentions a character: keep every such mention exactly as written, brackets included.
 Answer with the description only, at most 80 words, no quotes, no lists.`;
 
 const SEGMENTS_RULES = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt.
@@ -25,8 +26,10 @@ For each segment, rewrite the draft into a richer H3 prompt that follows the gui
 - Keep every [Shot N] and its cut time, every speaker ID, and every <d>[Language] ...</d> block word for word.
 - Keep the style word for word: at the start of [Shot 1] in a base draft, or as the first sentence of detailed_description in a full-reference draft.
 - The scene description (context.sceneDescription) is the backbone of its scene. Every action, mood and detail it states must appear in the prompts of that scene, in its order, in English. When the scene has several segments (context.scenePart.count > 1), split its action over them by time: part 0 starts it, each later part continues from where the previous part ended and does not repeat it. Add detail around it; never drop or contradict it.
+- In context.sceneDescription, @[Name] mentions a character. The draft already writes each mention as that character is named in the draft (the name, or its <Subject N> label); keep that naming.
+- Characters keep their identity only through what each prompt says. In every segment where a character appears (context.characters), state every fact of their appearance text, in the same words in every segment: face, hair, age, body build, height and clothing. Never shorten, soften or replace it, and never let a later segment describe them differently.
 - Add concrete detail about composition, appearance, setting, lighting, actions in time order, camera motion and synchronized sound, scaled to the clip duration.
-- Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A segment that starts from the previous one continues its action without restarting it.
+- Keep the same look, lighting, clothing and ambience across segments, so the joins are invisible. A later part of a scene (context.scenePart.index > 0) continues the previous segment's action without restarting it. The first part of a new scene starts that scene's own action from the previous frame: keep the look, but do not carry on the previous scene's action.
 - Never invent dialogue, characters or plot events beyond the scene description. If a draft says nobody speaks, nobody speaks.
 Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.`;
 

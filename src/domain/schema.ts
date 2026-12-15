@@ -50,6 +50,13 @@ export const CAMERA_SPEEDS = ["slow", "normal", "fast"] as const;
 /** Ambient is heard in the scene; music is background music only the audience hears. */
 export const SOUND_KINDS = ["ambient", "music"] as const;
 export const CONTINUITY_MODES = ["frameChain", "reference"] as const;
+/** How a Scene joins the previous one: seamless is the invisible crossfade inside a Scene. */
+export const SCENE_TRANSITIONS = [
+  "seamless",
+  "cut",
+  "crossfade",
+  "fadeThroughBlack",
+] as const;
 
 const id = z.string().min(1);
 const seconds = z.number().nonnegative();
@@ -121,6 +128,12 @@ export const cameraMoveSchema = timedItemSchema.extend({
   speed: z.enum(CAMERA_SPEEDS).optional(),
 });
 
+export const sceneTransitionSchema = z.object({
+  kind: z.enum(SCENE_TRANSITIONS),
+  /** Length of a crossfade or a fade through black; seamless and cut ignore it. */
+  durationSec: z.number().positive().optional(),
+});
+
 export const sceneSchema = z.object({
   id,
   title: z.string(),
@@ -129,14 +142,21 @@ export const sceneSchema = z.object({
   /** Overrides the Film Style; undefined keeps the Film Style, "" means no Style. */
   style: z.string().optional(),
   startImageId: z.string().optional(),
+  /** How this Scene joins the previous one; undefined means seamless. */
+  transition: sceneTransitionSchema.optional(),
   characterIds: z.array(z.string()),
   dialogueLines: z.array(dialogueLineSchema),
   sounds: z.array(soundSchema),
   cameraMoves: z.array(cameraMoveSchema),
 });
 
+/** A saved Segment Prompt, tied to its Scene so that it stays there when other Scenes change. */
 export const segmentPromptSchema = z.object({
-  segmentIndex: z.number().int().nonnegative(),
+  sceneId: z.string().optional(),
+  /** Which Segment of its Scene, counted from 0. */
+  scenePart: z.number().int().nonnegative().optional(),
+  /** Films saved before prompts were tied to Scenes; `upgradeFilm` turns it into sceneId and scenePart. */
+  segmentIndex: z.number().int().nonnegative().optional(),
   fingerprint: z.string(),
   text: z.string(),
   editedByUser: z.boolean(),
@@ -171,6 +191,8 @@ export type CameraAmplitude = (typeof CAMERA_AMPLITUDES)[number];
 export type CameraSpeed = (typeof CAMERA_SPEEDS)[number];
 export type SoundKind = (typeof SOUND_KINDS)[number];
 export type ContinuityMode = (typeof CONTINUITY_MODES)[number];
+export type SceneTransitionKind = (typeof SCENE_TRANSITIONS)[number];
+export type SceneTransition = z.infer<typeof sceneTransitionSchema>;
 export type InvokeModelIdentifier = z.infer<typeof invokeModelIdentifierSchema>;
 export type Lora = z.infer<typeof loraSchema>;
 export type Character = z.infer<typeof characterSchema>;

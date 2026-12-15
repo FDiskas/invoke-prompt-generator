@@ -6,7 +6,8 @@ import {
   updateScene,
   withCharacter,
 } from "./testFilm";
-import { validateFilm } from "./validation";
+import type { Film } from "./schema";
+import { filmNotices, validateFilm } from "./validation";
 
 function codes(film: ReturnType<typeof createFilm>): string[] {
   return validateFilm(film).map((issue) => issue.code);
@@ -82,5 +83,36 @@ describe("validateFilm", () => {
       continuityMode: "reference" as const,
     };
     expect(codes(film)).toEqual(["referenceModeNeedsReference"]);
+  });
+});
+
+describe("filmNotices", () => {
+  /** One Scene with one Character who has a reference image. */
+  function filmWithPictured(): Film {
+    const base = withCharacter(filmWithScenes([5]), "Rūta");
+    const character = base.characters[0];
+    const film = {
+      ...base,
+      characters: character ? [{ ...character, referenceImageId: "face" }] : [],
+    };
+    return updateScene(film, 0, { characterIds: [character?.id ?? ""] });
+  }
+
+  test("frame chain mode notes Scene Characters whose images go unused", () => {
+    expect(filmNotices(filmWithPictured())).toEqual([
+      { code: "characterImagesUnused", names: ["Rūta"] },
+    ]);
+  });
+
+  test("reference mode uses the images, so there is no notice", () => {
+    expect(
+      filmNotices({ ...filmWithPictured(), continuityMode: "reference" }),
+    ).toEqual([]);
+  });
+
+  test("a Character in no Scene gives no notice", () => {
+    expect(
+      filmNotices(updateScene(filmWithPictured(), 0, { characterIds: [] })),
+    ).toEqual([]);
   });
 });

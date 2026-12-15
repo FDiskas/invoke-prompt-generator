@@ -11,6 +11,7 @@ import {
   keepSegmentPrompt,
   type ResolvedSegment,
   type SegmentPromptStatus,
+  segmentKey,
   withoutSegmentPrompt,
   withSegmentPrompt,
 } from "@/domain/segmentPrompts";
@@ -126,7 +127,10 @@ function SegmentRow({
               onClick={() =>
                 editFilm((current) => ({
                   ...current,
-                  segmentPrompts: withoutSegmentPrompt(current, segment.index),
+                  segmentPrompts: withoutSegmentPrompt(
+                    current,
+                    segmentKey(segment),
+                  ),
                 }))
               }
             >
@@ -142,7 +146,7 @@ function SegmentRow({
           editFilm((current) => ({
             ...current,
             segmentPrompts: withSegmentPrompt(current, {
-              segmentIndex: segment.index,
+              ...segmentKey(segment),
               fingerprint: resolved.fingerprint,
               text: event.target.value,
               editedByUser: true,
@@ -194,7 +198,7 @@ export function SegmentsPanel({
             return updated;
           }
           const segmentPrompts = withSegmentPrompt(updated, {
-            segmentIndex,
+            ...segmentKey(target.segment),
             fingerprint: target.fingerprint,
             text: prompt,
             editedByUser: false,

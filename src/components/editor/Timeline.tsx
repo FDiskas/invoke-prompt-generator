@@ -2,16 +2,24 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import {
   AudioLinesIcon,
   ClapperboardIcon,
+  GripVerticalIcon,
   ImageIcon,
   MessageSquareIcon,
   MicOffIcon,
   MusicIcon,
   VideoIcon,
 } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import {
   resizeTrackItem,
   type TrackName,
+  MIN_SCENE_SECONDS,
   updateScene,
 } from "@/domain/filmEdits";
 import type {
@@ -47,13 +55,13 @@ import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
 import type { DragPayload, DropTarget } from "./dropRules";
 import { startPointerResize } from "./pointerResize";
+import { useGestureEdit } from "./useGestureEdit";
 import { TimeRuler } from "./TimeRuler";
 
 export const MIN_PIXELS_PER_SECOND = 2;
 export const MAX_PIXELS_PER_SECOND = 240;
 const LABEL_WIDTH_PX = 128;
 const WHEEL_ZOOM_SPEED = 0.0015;
-const MIN_SCENE_SECONDS = 1;
 const CAMERA_ROW_PX = 56;
 const LANE_PX = 44;
 const ITEM_INSET_PX = 6;
@@ -392,6 +400,27 @@ function DropZone({ id, target, className, children }: DropZoneProps) {
   );
 }
 
+/** The grip that drags a Scene to another place; the rest of the header selects the Scene. */
+function SceneMoveHandle({ sceneId }: { sceneId: string }) {
+  const payload: DragPayload = { kind: "existingScene", sceneId };
+  const { attributes, listeners, setNodeRef } = useDraggable({
+    id: `scene-move-${sceneId}`,
+    data: payload,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      title={t.sceneMoveHandle}
+      aria-label={t.sceneMoveHandle}
+      className="flex h-full w-6 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:bg-foreground/10 hover:text-foreground active:cursor-grabbing"
+    >
+      <GripVerticalIcon className="size-4" />
+    </div>
+  );
+}
+
 function CharacterAvatars({
   characters,
 }: {
@@ -528,7 +557,7 @@ function SceneColumn({
   const film = useAppStore((state) => state.film);
   const selection = useAppStore((state) => state.selection);
   const select = useAppStore((state) => state.select);
-  const editFilm = useAppStore((state) => state.editFilm);
+  const resize = useGestureEdit();
   const imageUrl = useAppStore((state) =>
     scene.startImageId ? state.imageUrls[scene.startImageId] : undefined,
   );
@@ -550,13 +579,14 @@ function SceneColumn({
         id={`scene-${scene.id}-characters`}
         target={{ kind: "sceneCharacters", sceneId: scene.id }}
         className={cn(
-          "h-16 border-b bg-background transition-colors",
+          "flex h-16 border-b bg-background transition-colors",
           sceneSelected && "bg-primary/10",
         )}
       >
+        <SceneMoveHandle sceneId={scene.id} />
         <button
           type="button"
-          className="flex h-full w-full items-center gap-2 overflow-hidden px-2 text-left"
+          className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden pr-2 text-left"
           onClick={() => select({ kind: "scene", sceneId: scene.id })}
         >
           {imageUrl ? (
@@ -617,10 +647,11 @@ function SceneColumn({
                 MIN_SCENE_SECONDS,
                 snapTime(seconds, grid),
               );
-              editFilm((current) =>
-                updateScene(current, scene.id, { durationSec }),
+              resize.edit((start) =>
+                updateScene(start, scene.id, { durationSec }),
               );
             },
+            onEnd: resize.end,
           })
         }
       />
@@ -700,6 +731,66 @@ interface ZoomAnchor {
   offsetPx: number;
 }
 
+/** A tilt wheel, a side wheel or a sideways trackpad swipe: the browser scrolls the Timeline itself. */
+function isSidewaysWheel(event: WheelEvent): boolean {
+  return Math.abs(event.deltaX) > Math.abs(event.deltaY);
+}
+
+const PAN_THRESHOLD_PX = 3;
+const LEFT_BUTTON = 0;
+const MIDDLE_BUTTON = 1;
+/** Elements that handle the pointer themselves; dnd-kit gives draggable items role="button". */
+const OWN_POINTER_ELEMENTS =
+  'button, input, textarea, select, a, [role="button"]';
+
+function handlesPointerItself(target: EventTarget): boolean {
+  return (
+    target instanceof Element && target.closest(OWN_POINTER_ELEMENTS) !== null
+  );
+}
+
+/**
+ * Pans the Timeline while the empty space is dragged with the left button, or anywhere with the
+ * middle button. Items, resize handles and buttons keep their own drag.
+ */
+function startPan(event: ReactPointerEvent<HTMLDivElement>): void {
+  const isMiddle = event.button === MIDDLE_BUTTON;
+  const isEmptySpace =
+    event.button === LEFT_BUTTON && !handlesPointerItself(event.target);
+  if (!isMiddle && !isEmptySpace) {
+    return;
+  }
+  if (isMiddle) {
+    event.preventDefault();
+  }
+  const element = event.currentTarget;
+  const origin = {
+    x: event.clientX,
+    y: event.clientY,
+    left: element.scrollLeft,
+    top: element.scrollTop,
+  };
+  let panning = false;
+  const handleMove = (moveEvent: PointerEvent) => {
+    const dx = moveEvent.clientX - origin.x;
+    const dy = moveEvent.clientY - origin.y;
+    if (!panning && Math.hypot(dx, dy) < PAN_THRESHOLD_PX) {
+      return;
+    }
+    panning = true;
+    element.style.cursor = "grabbing";
+    element.scrollLeft = origin.left - dx;
+    element.scrollTop = origin.top - dy;
+  };
+  const handleUp = () => {
+    element.style.cursor = "";
+    window.removeEventListener("pointermove", handleMove);
+    window.removeEventListener("pointerup", handleUp);
+  };
+  window.addEventListener("pointermove", handleMove);
+  window.addEventListener("pointerup", handleUp);
+}
+
 /** Zooms the Timeline with the mouse wheel and keeps the time under the cursor in place. */
 function useWheelZoom(
   pixelsPerSecond: number,
@@ -716,7 +807,7 @@ function useWheelZoom(
       return;
     }
     const handleWheel = (event: WheelEvent) => {
-      if (event.shiftKey) {
+      if (event.shiftKey || isSidewaysWheel(event)) {
         return;
       }
       event.preventDefault();
@@ -767,7 +858,8 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
   return (
     <div
       ref={scroller}
-      className="relative min-h-0 flex-auto overflow-auto bg-muted/30"
+      className="relative min-h-0 flex-auto overflow-auto bg-muted/30 select-none"
+      onPointerDown={startPan}
     >
       <div className="inline-flex min-w-full flex-col">
         <div className="sticky top-0 z-20 flex">

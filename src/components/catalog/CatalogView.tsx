@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { BrandLink } from "@/components/brand/BrandLink";
 import { askConfirm } from "@/components/feedback/confirmDialog";
 import { IconButton } from "@/components/feedback/IconButton";
 import { ThemeToggle } from "@/components/feedback/ThemeToggle";
@@ -16,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { Film } from "@/domain/schema";
 import { translate as t, withParams } from "@/i18n/translate";
+import { LANDING_PATH_FROM_APP } from "@/landing/content";
 import {
   type ConflictChoice,
   downloadCatalog,
@@ -144,74 +146,83 @@ export function CatalogView({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">{t.appTitle}</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => fileInput.current?.click()}>
-            <UploadIcon /> {t.catalogImport}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={films.length === 0}
-            onClick={() => void downloadCatalog(films)}
-          >
-            <DownloadIcon /> {t.catalogExportAll}
-          </Button>
-          <ThemeToggle />
-          <IconButton
-            label={t.settingsTitle}
-            size="icon"
-            variant="outline"
-            onClick={onOpenSettings}
-          >
-            <SettingsIcon />
-          </IconButton>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            className="hidden"
-            onChange={(event) => {
-              void handleImport(event.target.files?.[0]);
-              event.target.value = "";
-            }}
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-10 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-6">
+          <BrandLink
+            href={LANDING_PATH_FROM_APP}
+            nameClassName="hidden sm:inline"
           />
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" onClick={() => fileInput.current?.click()}>
+              <UploadIcon /> {t.catalogImport}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={films.length === 0}
+              onClick={() => void downloadCatalog(films)}
+            >
+              <DownloadIcon /> {t.catalogExportAll}
+            </Button>
+            <ThemeToggle />
+            <IconButton
+              label={t.settingsTitle}
+              size="icon"
+              variant="outline"
+              onClick={onOpenSettings}
+            >
+              <SettingsIcon />
+            </IconButton>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => {
+                void handleImport(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+          </div>
         </div>
       </header>
 
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void createFilm(title.trim() || t.catalogUntitled);
-        }}
-      >
-        <Input
-          value={title}
-          placeholder={t.catalogNewTitle}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <Button type="submit">
-          <PlusIcon /> {t.catalogNewFilm}
-        </Button>
-      </form>
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+        <h1 className="text-2xl font-bold">{t.catalogHeading}</h1>
 
-      {films.length === 0 ? (
-        <p className="text-muted-foreground">{t.catalogEmpty}</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {films.map((film) => (
-            <FilmCard
-              key={film.id}
-              film={film}
-              onOpen={() => void openFilm(film.id)}
-              onExport={() => void downloadCatalog([film])}
-              onDelete={() => void handleDelete(film)}
-            />
-          ))}
-        </div>
-      )}
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createFilm(title.trim() || t.catalogUntitled);
+          }}
+        >
+          <Input
+            value={title}
+            placeholder={t.catalogNewTitle}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <Button type="submit">
+            <PlusIcon /> {t.catalogNewFilm}
+          </Button>
+        </form>
+
+        {films.length === 0 ? (
+          <p className="text-muted-foreground">{t.catalogEmpty}</p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {films.map((film) => (
+              <FilmCard
+                key={film.id}
+                film={film}
+                onOpen={() => void openFilm(film.id)}
+                onExport={() => void downloadCatalog([film])}
+                onDelete={() => void handleDelete(film)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
     </div>
   );
 }

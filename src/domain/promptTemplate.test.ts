@@ -193,6 +193,7 @@ describe("H3 Ref2VA prompt", () => {
   const withReference = segmentContext({
     continuityMode: "reference",
     start: "previousSegment",
+    scenePart: { index: 1, count: 2 },
     hasPreviousClip: true,
     characters: [
       character("Jonas"),
@@ -220,7 +221,7 @@ describe("H3 Ref2VA prompt", () => {
 
   test("a continued Segment names the previous clip as Video 1", () => {
     expect(buildTemplatePrompt(withReference)).toContain(
-      "[video continuation + reference generation] The target video continues the action of <Video 1>",
+      "[video continuation + reference generation + audio reference] The target video continues the action of <Video 1>",
     );
   });
 
@@ -238,10 +239,132 @@ describe("H3 Ref2VA prompt", () => {
     expect(prompt).toContain("<Subject 1> is Marija in <Picture 2>");
   });
 
+  test("the previous clip's sound is defined as Audio 1", () => {
+    expect(buildTemplatePrompt(withReference)).toContain(
+      "<Audio 1> is the synchronized audio track of <Video 1>.",
+    );
+  });
+
+  test("a continued clip's sound is referenced, not copied", () => {
+    expect(buildTemplatePrompt(withReference)).toContain(
+      "<Audio 1>: reference - the ambience and music continue with the same sound, without copying the signal.",
+    );
+  });
+
+  test("a Scene with its own start image keeps only the ambience of Audio 1", () => {
+    const prompt = buildTemplatePrompt({
+      ...withReference,
+      start: "sceneImage",
+    });
+    expect(prompt).toContain(
+      "<Audio 1>: weak_reference - only the general ambience is kept.",
+    );
+  });
+
+  test("a Segment without a previous clip has no Audio 1", () => {
+    const prompt = buildTemplatePrompt({
+      ...withReference,
+      start: "sceneImage",
+      hasPreviousClip: false,
+    });
+    expect(prompt).not.toContain("<Audio 1>");
+  });
+
   test("reference mode without any reference falls back to the base prompt", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({ continuityMode: "reference" }),
     );
     expect(prompt.startsWith("integrated_multimodal_description:")).toBe(true);
+  });
+});
+
+describe("a new Scene that starts from the previous Scene's last frame", () => {
+  const nextScene = segmentContext({
+    start: "previousSegment",
+    hasPreviousClip: true,
+    sceneDescription: "Rūta runs out of the restaurant",
+  });
+  const sameSceneLater = segmentContext({
+    start: "previousSegment",
+    hasPreviousClip: true,
+    scenePart: { index: 1, count: 2 },
+  });
+
+  test("the base prompt starts the new action from the last frame", () => {
+    expect(buildTemplatePrompt(nextScene)).toContain(
+      "It begins from <Picture 1>, the last frame of the previous scene, keeping the characters' appearance, clothing and the lighting; from there the action of this scene begins. Rūta runs out of the restaurant.",
+    );
+  });
+
+  test("the base prompt does not ask to keep the old positions and motion", () => {
+    expect(buildTemplatePrompt(nextScene)).not.toContain("positions");
+  });
+
+  test("a later part of the same Scene still continues the motion", () => {
+    expect(buildTemplatePrompt(sameSceneLater)).toContain(
+      "It continues seamlessly from <Picture 1>, keeping the characters' appearance, clothing, positions, lighting and motion.",
+    );
+  });
+
+  test("the Ref2VA summary starts the next scene from Video 1", () => {
+    expect(
+      buildTemplatePrompt({ ...nextScene, continuityMode: "reference" }),
+    ).toContain(
+      "[video continuation + audio reference] The target video starts the next scene from the end of <Video 1>.",
+    );
+  });
+
+  test("the Ref2VA prompt keeps only the look of Video 1, not its action", () => {
+    expect(
+      buildTemplatePrompt({ ...nextScene, continuityMode: "reference" }),
+    ).toContain(
+      "<Video 1> (previous scene): fully_preserved - the characters' look, clothing and the lighting continue from its last frame; the action is new.",
+    );
+  });
+});
+
+describe("Character mentions in the template", () => {
+  const mentioning = segmentContext({
+    sceneDescription: "@[Rūta] runs out",
+    characters: [character("Rūta", { hasReferenceImage: true })],
+  });
+
+  test("the base prompt writes a mention as the name", () => {
+    expect(buildTemplatePrompt(mentioning)).toContain("Rūta runs out.");
+  });
+
+  test("the Ref2VA prompt writes a mention as the subject label", () => {
+    expect(
+      buildTemplatePrompt({ ...mentioning, continuityMode: "reference" }),
+    ).toContain("<Subject 1> runs out.");
+  });
+
+  test("the Ref2VA prompt writes a Character without an image by name", () => {
+    expect(
+      buildTemplatePrompt({
+        ...mentioning,
+        continuityMode: "reference",
+        start: "sceneImage",
+        characters: [character("Rūta")],
+      }),
+    ).toContain("Rūta runs out.");
+  });
+
+  test("no mention marker is left in the prompt", () => {
+    expect(buildTemplatePrompt(mentioning)).not.toContain("@[");
+  });
+});
+
+describe("Ref2VA identity retention", () => {
+  test("a subject keeps its body build and height, not only its face", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        continuityMode: "reference",
+        characters: [character("Rūta", { hasReferenceImage: true })],
+      }),
+    );
+    expect(prompt).toContain(
+      "Rūta's identity, face, hair, body build, height and clothing are retained.",
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
   addScene,
   addTrackItem,
   fitFilmToScenes,
+  moveSceneTo,
   moveTrackItem,
   setDialogueSpeaker,
   type TrackItemRef,
@@ -32,6 +33,7 @@ import type { Selection } from "@/state/appStore";
 
 export type DragPayload =
   | { kind: "newScene" }
+  | { kind: "existingScene"; sceneId: string }
   | { kind: "newItem"; track: TrackName }
   | { kind: "character"; characterId: string }
   | { kind: "existingItem"; sceneId: string; track: TrackName; itemId: string }
@@ -53,6 +55,8 @@ export type DropTarget =
 export interface DropPosition {
   /** Seconds from the start of the target Scene where the dragged element's left edge landed. */
   atSec: number;
+  /** Seconds from the start of the target Scene where the pointer was released. */
+  pointerSec: number;
   /** Horizontal movement of the drag, in seconds. */
   deltaSec: number;
   /** Current Timeline zoom; sets how far snapping reaches. */
@@ -160,6 +164,25 @@ function dropFilmMusic(
     : { film };
 }
 
+/**
+ * Where a Scene dropped on the Timeline goes: before the target Scene when the pointer is on its
+ * first half, after it on its second half, and at the end when there is no target Scene.
+ */
+function sceneDropIndex(
+  film: Film,
+  targetSceneId: string | undefined,
+  pointerSec: number,
+): number {
+  const index = film.scenes.findIndex(
+    (candidate) => candidate.id === targetSceneId,
+  );
+  const target = film.scenes[index];
+  if (!target) {
+    return film.scenes.length;
+  }
+  return pointerSec < target.durationSec / 2 ? index : index + 1;
+}
+
 export interface Drop {
   payload: DragPayload;
   target: DropTarget;
@@ -186,12 +209,17 @@ export function applyDrop(
 
   if (payload.kind === "newScene") {
     const scene = createScene(newSceneTitle);
-    const index = sceneId
-      ? film.scenes.findIndex((candidate) => candidate.id === sceneId) + 1
-      : film.scenes.length;
+    const index = sceneDropIndex(film, sceneId, position.pointerSec);
     return {
       film: fitFilmToScenes(addScene(film, scene, index)),
       selection: { kind: "scene", sceneId: scene.id },
+    };
+  }
+  if (payload.kind === "existingScene") {
+    const index = sceneDropIndex(film, sceneId, position.pointerSec);
+    return {
+      film: moveSceneTo(film, payload.sceneId, index),
+      selection: { kind: "scene", sceneId: payload.sceneId },
     };
   }
   if (!sceneId) {
