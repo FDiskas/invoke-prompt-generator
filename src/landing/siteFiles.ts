@@ -1,4 +1,5 @@
 import { translate as t } from "@/i18n/translate";
+import { OG_IMAGE_HEIGHT, OG_IMAGE_PATH, OG_IMAGE_WIDTH } from "./ogImage";
 import {
   continuityModes,
   APP_PATH,
@@ -85,6 +86,11 @@ export function landingHeadTags(siteUrl: SiteUrl): string {
     ? [
         `<link rel="canonical" href="${escapeHtml(siteUrl)}">`,
         `<meta property="og:url" content="${escapeHtml(siteUrl)}">`,
+        `<meta property="og:image" content="${escapeHtml(siteUrl)}${OG_IMAGE_PATH}">`,
+        `<meta property="og:image:width" content="${OG_IMAGE_WIDTH}">`,
+        `<meta property="og:image:height" content="${OG_IMAGE_HEIGHT}">`,
+        `<meta property="og:image:alt" content="${title}">`,
+        `<meta name="twitter:image" content="${escapeHtml(siteUrl)}${OG_IMAGE_PATH}">`,
       ]
     : [];
   return [
@@ -96,7 +102,7 @@ export function landingHeadTags(siteUrl: SiteUrl): string {
     `<meta property="og:site_name" content="${PRODUCT_NAME}">`,
     `<meta property="og:title" content="${title}">`,
     `<meta property="og:description" content="${description}">`,
-    '<meta name="twitter:card" content="summary">',
+    '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="twitter:title" content="${title}">`,
     `<meta name="twitter:description" content="${description}">`,
     `<link rel="alternate" type="text/markdown" href="${LLMS_TXT_PATH}" title="${PRODUCT_NAME} for LLMs">`,
