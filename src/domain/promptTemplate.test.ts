@@ -235,6 +235,37 @@ describe("H3 base prompt", () => {
     expect(prompt).toContain("At 00:04.000, a sound is heard: a door slams.");
   });
 
+  test("a sound after a line is written after the line", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        dialogueLines: [line("Jonas", 1)],
+        sounds: [
+          {
+            fromSec: 5,
+            toSec: 6,
+            description: "a door slams",
+            kind: "ambient",
+          },
+        ],
+      }),
+    );
+    expect(prompt.indexOf("a door slams")).toBeGreaterThan(
+      prompt.indexOf("<d>[Lithuanian] Labas</d>"),
+    );
+  });
+
+  test("a camera move after a line is written after the line", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(5, { movement: "push in" })],
+        dialogueLines: [line("Jonas", 1)],
+      }),
+    );
+    expect(prompt.indexOf("the camera pushes in")).toBeGreaterThan(
+      prompt.indexOf("<d>[Lithuanian] Labas</d>"),
+    );
+  });
+
   test("the voice is named at the first line of a speaker only", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({

@@ -106,15 +106,40 @@ function describeSoundEvent(sound: Sound): string {
   return `${at}a sound is heard: ${heard}.`.replace(/^a/, "A");
 }
 
-function describeMotions(shot: PlannedShot): string[] {
+/** A sentence about something that starts at a moment of the clip. */
+interface TimedSentence {
+  fromSec: number;
+  text: string;
+}
+
+function describeMotions(shot: PlannedShot): TimedSentence[] {
   return shot.cameraMoves.map((move, index) => {
     const subject = index === 0 ? "The camera" : "Then the camera";
     const motion = cameraMotion(move);
-    if (move.fromSec > shot.startSec + 0.5) {
-      return `At ${timestamp(move.fromSec)}, ${subject.charAt(0).toLowerCase()}${subject.slice(1)} ${motion}.`;
-    }
-    return `${subject} ${motion}.`;
+    const text =
+      move.fromSec > shot.startSec + 0.5
+        ? `At ${timestamp(move.fromSec)}, ${subject.charAt(0).toLowerCase()}${subject.slice(1)} ${motion}.`
+        : `${subject} ${motion}.`;
+    return { fromSec: move.fromSec, text };
   });
+}
+
+/**
+ * Camera moves, short sounds and lines of a shot in time order, as H3 reads them along the timeline.
+ * The sort is stable, so at the same moment the camera comes first, then the sound, then the line.
+ */
+function timedEvents(writing: ShotWriting, shot: PlannedShot): string[] {
+  const sounds = shot.soundEvents.map((sound) => ({
+    fromSec: sound.fromSec,
+    text: describeSoundEvent(sound),
+  }));
+  const lines = shot.dialogueLines.map((line) => ({
+    fromSec: line.fromSec,
+    text: describeLineInShot(writing, shot, line),
+  }));
+  return [...describeMotions(shot), ...sounds, ...lines]
+    .sort((first, second) => first.fromSec - second.fromSec)
+    .map((event) => event.text);
 }
 
 /** Who a cut shows: the first Character speaking on screen in the new shot, if any. */
@@ -155,11 +180,7 @@ function describeShot(
   return [
     ...heading,
     ...shot.carriedLines.map((line) => describeCarriedLine(writing, line)),
-    ...describeMotions(shot),
-    ...shot.soundEvents.map(describeSoundEvent),
-    ...shot.dialogueLines.map((line) =>
-      describeLineInShot(writing, shot, line),
-    ),
+    ...timedEvents(writing, shot),
   ]
     .filter(Boolean)
     .join(" ");
