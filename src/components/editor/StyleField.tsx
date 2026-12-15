@@ -77,6 +77,7 @@ export function StyleField({
         value={selected()}
         choices={choices}
         onChange={choose}
+        hint={hint}
       />
       {isCustom && (
         <Input
@@ -86,7 +87,6 @@ export function StyleField({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
-      <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }

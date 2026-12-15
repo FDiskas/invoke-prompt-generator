@@ -1,4 +1,6 @@
 import {
+  ClapperboardIcon,
+  ClockIcon,
   DownloadIcon,
   FilmIcon,
   PlusIcon,
@@ -6,24 +8,34 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BrandLink } from "@/components/brand/BrandLink";
 import { askConfirm } from "@/components/feedback/confirmDialog";
 import { IconButton } from "@/components/feedback/IconButton";
 import { ThemeToggle } from "@/components/feedback/ThemeToggle";
+import { AspectRatioIcon } from "@/components/film/AspectRatioIcon";
+import { qualityLabel } from "@/components/film/qualityLabel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { Film } from "@/domain/schema";
 import { translate as t, withParams } from "@/i18n/translate";
 import { LANDING_PATH_FROM_APP } from "@/landing/content";
+import { formatRelativeTime } from "@/lib/relativeTime";
 import {
   type ConflictChoice,
   downloadCatalog,
   importCatalog,
 } from "@/services/catalogService";
 import { useAppStore } from "@/state/appStore";
+import { describeError } from "@/services/errorMessage";
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -41,22 +53,96 @@ async function chooseOnConflict(film: Film): Promise<ConflictChoice> {
   return overwrite ? "overwrite" : "copy";
 }
 
+function firstImageIdOf(film: Film): string | undefined {
+  return film.scenes.find((scene) => scene.startImageId)?.startImageId;
+}
+
+function FilmThumbnail({ film, imageUrl }: { film: Film; imageUrl?: string }) {
+  return (
+    <div className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted">
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          className="size-full object-cover"
+          draggable={false}
+        />
+      ) : (
+        <FilmIcon className="size-8 text-muted-foreground/50" />
+      )}
+      <span className="sr-only">{film.title}</span>
+    </div>
+  );
+}
+
+function FilmFacts({ film }: { film: Film }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <Badge variant="secondary">
+        <ClockIcon />
+        {formatDuration(film.durationSec)}
+      </Badge>
+      <Badge variant="secondary">
+        <AspectRatioIcon ratio={film.aspectRatio} />
+        {film.aspectRatio}
+      </Badge>
+      <Badge variant="secondary">{qualityLabel(film.quality)}</Badge>
+      <Badge variant="secondary">
+        <ClapperboardIcon />
+        {withParams(t.catalogScenes(film.scenes.length), {
+          count: film.scenes.length,
+        })}
+      </Badge>
+    </div>
+  );
+}
+
+function UpdatedAt({ isoDate }: { isoDate: string }) {
+  const date = new Date(isoDate);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <p className="w-fit text-xs">
+          {withParams(t.catalogUpdated, {
+            date: formatRelativeTime(date, new Date()),
+          })}
+        </p>
+      </TooltipTrigger>
+      <TooltipContent>{date.toLocaleString()}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 interface FilmCardProps {
   film: Film;
+  imageUrl?: string;
   onOpen: () => void;
   onExport: () => void;
   onDelete: () => void;
 }
 
-function FilmCard({ film, onOpen, onExport, onDelete }: FilmCardProps) {
+function FilmCard({
+  film,
+  imageUrl,
+  onOpen,
+  onExport,
+  onDelete,
+}: FilmCardProps) {
   return (
-    <Card className="gap-3 py-4">
+    <Card className="gap-3 overflow-hidden pt-0 pb-4">
+      <button
+        type="button"
+        className="block text-left transition-opacity hover:opacity-85 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+        onClick={onOpen}
+        aria-label={withParams(t.catalogOpenFilm, { title: film.title })}
+      >
+        <FilmThumbnail film={film} imageUrl={imageUrl} />
+      </button>
       <CardHeader className="px-4">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <FilmIcon className="size-4" />
+        <CardTitle className="text-base">
           <button
             type="button"
-            className="truncate text-left hover:underline"
+            className="block w-full truncate text-left hover:underline"
             onClick={onOpen}
           >
             {film.title}
@@ -64,38 +150,23 @@ function FilmCard({ film, onOpen, onExport, onDelete }: FilmCardProps) {
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3 px-4 text-sm text-muted-foreground">
-        <p>
-          {formatDuration(film.durationSec)} · {film.aspectRatio} ·{" "}
-          {film.quality} ·{" "}
-          {withParams(t.catalogScenes(film.scenes.length), {
-            count: film.scenes.length,
-          })}
-        </p>
-        <p className="text-xs">
-          {withParams(t.catalogUpdated, {
-            date: new Date(film.updatedAt).toLocaleString(),
-          })}
-        </p>
+        <FilmFacts film={film} />
+        <UpdatedAt isoDate={film.updatedAt} />
         <div className="flex gap-2">
           <Button size="sm" onClick={onOpen}>
             {t.open}
           </Button>
-          <Button
-            size="sm"
+          <IconButton
+            label={t.catalogExportOne}
             variant="outline"
+            size="icon-sm"
             onClick={onExport}
-            aria-label={t.catalogExportOne}
           >
             <DownloadIcon />
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={onDelete}
-            aria-label={t.delete}
-          >
+          </IconButton>
+          <IconButton label={t.delete} size="icon-sm" onClick={onDelete}>
             <Trash2Icon />
-          </Button>
+          </IconButton>
         </div>
       </CardContent>
     </Card>
@@ -113,6 +184,15 @@ export function CatalogView({
   const openFilm = useAppStore((state) => state.openFilm);
   const removeFilm = useAppStore((state) => state.removeFilm);
   const refreshCatalog = useAppStore((state) => state.refreshCatalog);
+  const imageUrls = useAppStore((state) => state.imageUrls);
+  const ensureImageUrls = useAppStore((state) => state.ensureImageUrls);
+
+  useEffect(() => {
+    const imageIds = films
+      .map(firstImageIdOf)
+      .filter((imageId) => imageId !== undefined);
+    void ensureImageUrls(imageIds);
+  }, [films, ensureImageUrls]);
   const [title, setTitle] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -128,7 +208,9 @@ export function CatalogView({
       toast.success(withParams(t.catalogImported, { count }));
       await refreshCatalog();
     } catch (error) {
-      toast.error(withParams(t.catalogImportFailed, { error: String(error) }));
+      toast.error(
+        withParams(t.catalogImportFailed, { error: describeError(error) }),
+      );
     }
   }
 
@@ -155,7 +237,10 @@ export function CatalogView({
             nameClassName="hidden sm:inline"
           />
           <div className="ml-auto flex gap-2">
-            <Button variant="outline" onClick={() => fileInput.current?.click()}>
+            <Button
+              variant="outline"
+              onClick={() => fileInput.current?.click()}
+            >
               <UploadIcon /> {t.catalogImport}
             </Button>
             <Button
@@ -221,6 +306,7 @@ export function CatalogView({
               <FilmCard
                 key={film.id}
                 film={film}
+                imageUrl={imageUrls[firstImageIdOf(film) ?? ""]}
                 onOpen={() => void openFilm(film.id)}
                 onExport={() => void downloadCatalog([film])}
                 onDelete={() => void handleDelete(film)}

@@ -114,7 +114,10 @@ function validateReferenceMode(film: Film): ValidationIssue[] {
   }
   const characterHasImage = firstScene.characterIds.some((characterId) =>
     film.characters.some(
-      (character) => character.id === characterId && character.referenceImageId,
+      (character) =>
+        character.id === characterId &&
+        character.referenceImageId &&
+        !character.offScreen,
     ),
   );
   return firstScene.startImageId || characterHasImage
@@ -136,7 +139,10 @@ export function filmNotices(film: Film): FilmNotice[] {
   const inScenes = new Set(film.scenes.flatMap((scene) => scene.characterIds));
   const names = film.characters
     .filter(
-      (character) => character.referenceImageId && inScenes.has(character.id),
+      (character) =>
+        character.referenceImageId &&
+        !character.offScreen &&
+        inScenes.has(character.id),
     )
     .map((character) => character.name);
   return names.length > 0 ? [{ code: "characterImagesUnused", names }] : [];

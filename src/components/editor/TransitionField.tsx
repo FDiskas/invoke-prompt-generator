@@ -1,10 +1,11 @@
 import { ChoiceField, NumberField } from "@/components/form/fields";
-import type { SceneTransition, SceneTransitionKind } from "@/domain/schema";
+import { SCENE_TRANSITIONS, type SceneTransition } from "@/domain/schema";
 import {
   hasTransitionLength,
   transitionSeconds,
 } from "@/domain/sceneTransition";
 import { translate as t } from "@/i18n/translate";
+import { TransitionIcon, transitionLabel } from "./transitionLabels";
 
 const TRANSITION_STEP_SECONDS = 0.25;
 
@@ -16,12 +17,11 @@ interface TransitionFieldProps {
 /** How a Scene joins the previous one in the final Film, with a length for crossfades and fades. */
 export function TransitionField({ value, onChange }: TransitionFieldProps) {
   const kind = value?.kind ?? "seamless";
-  const choices: { value: SceneTransitionKind; label: string }[] = [
-    { value: "seamless", label: t.transitionSeamless },
-    { value: "cut", label: t.transitionCut },
-    { value: "crossfade", label: t.transitionCrossfade },
-    { value: "fadeThroughBlack", label: t.transitionFadeThroughBlack },
-  ];
+  const choices = SCENE_TRANSITIONS.map((transition) => ({
+    value: transition,
+    label: transitionLabel(transition),
+    icon: <TransitionIcon kind={transition} />,
+  }));
   return (
     <div className="flex flex-col gap-2">
       <ChoiceField
@@ -29,6 +29,7 @@ export function TransitionField({ value, onChange }: TransitionFieldProps) {
         value={kind}
         choices={choices}
         onChange={(next) => onChange({ ...value, kind: next })}
+        hint={t.transitionHint}
       />
       {hasTransitionLength(kind) && (
         <NumberField
@@ -38,7 +39,6 @@ export function TransitionField({ value, onChange }: TransitionFieldProps) {
           onChange={(durationSec) => onChange({ kind, durationSec })}
         />
       )}
-      <p className="text-xs text-muted-foreground">{t.transitionHint}</p>
     </div>
   );
 }

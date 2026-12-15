@@ -7,6 +7,7 @@ import {
   MessageSquareIcon,
   MicOffIcon,
   MusicIcon,
+  ScissorsIcon,
   VideoIcon,
 } from "lucide-react";
 import {
@@ -29,10 +30,12 @@ import type {
   Film,
   FilmMusic,
   Scene,
+  SceneTransition,
   Sound,
 } from "@/domain/schema";
+import { isVoiceover } from "@/domain/segmentContext";
 import type { Segment } from "@/domain/segmentation";
-import { FPS, secondsToFrames } from "@/domain/timing";
+import { FPS, MAX_SEGMENT_FRAMES, secondsToFrames } from "@/domain/timing";
 import {
   filmMusicOf,
   filmMusicSnapPoints,
@@ -50,17 +53,28 @@ import {
   linesInLane,
   stackInLanes,
 } from "@/domain/trackLanes";
-import { translate as t } from "@/i18n/translate";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { translate as t, withParams } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
 import type { DragPayload, DropTarget } from "./dropRules";
+import { useSceneActions } from "./itemActions";
 import { startPointerResize } from "./pointerResize";
 import { useGestureEdit } from "./useGestureEdit";
+import { TimelineHelp } from "./TimelineHelp";
+import { TransitionIcon, transitionSummary } from "./transitionLabels";
 import { TimeRuler } from "./TimeRuler";
+import { clampZoom } from "./timelineZoom";
 
-export const MIN_PIXELS_PER_SECOND = 2;
-export const MAX_PIXELS_PER_SECOND = 240;
 const LABEL_WIDTH_PX = 128;
+/** The "drop a scene here" box after the last Scene: w-44 plus m-2 on both sides. */
+const END_DROP_ZONE_PX = 192;
+/** Room for a vertical scrollbar, so a fitted Film does not need a horizontal one. */
+const SCROLLBAR_ALLOWANCE_PX = 16;
 const WHEEL_ZOOM_SPEED = 0.0015;
 const CAMERA_ROW_PX = 56;
 const LANE_PX = 44;
@@ -104,13 +118,14 @@ function trackStyle(track: TrackName): TrackStyle {
 
 /** Background music and voiceover lines get their own icon, so they stand out on their row. */
 function itemIcon(
+  film: Film,
   track: TrackName,
   item: DialogueLine | Sound | CameraMove,
 ): ReactNode {
   if (track === "sounds" && (item as Sound).kind === "music") {
     return <MusicIcon className="size-3.5" />;
   }
-  if (track === "dialogueLines" && (item as DialogueLine).voiceover) {
+  if (track === "dialogueLines" && isVoiceover(film, item as DialogueLine)) {
     return <MicOffIcon className="size-3.5" />;
   }
   return trackStyle(track).icon;
@@ -259,7 +274,7 @@ function TrackItem({
       }}
       placement={{ ...item, pixelsPerSecond, row }}
       look={{
-        icon: itemIcon(track, item),
+        icon: itemIcon(film, track, item),
         colors: trackStyle(track).item,
         label:
           track === "dialogueLines"
@@ -539,6 +554,80 @@ function TrackRows({ film, scene, pixelsPerSecond, layout }: TrackRowsProps) {
   );
 }
 
+/** How this Scene joins the one before, on the border between their headers. */
+function SceneJoinBadge({
+  transition,
+  onClick,
+}: {
+  transition: SceneTransition | undefined;
+  onClick: () => void;
+}) {
+  const kind = transition?.kind ?? "seamless";
+  const summary = transitionSummary(transition);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={withParams(t.timelineSceneJoin, { transition: summary })}
+          onClick={onClick}
+          className={cn(
+            "absolute top-8 left-0 z-20 -translate-x-1/2 -translate-y-1/2",
+            "flex size-6 items-center justify-center rounded-full border bg-background shadow-xs",
+            kind === "seamless"
+              ? "text-muted-foreground/60"
+              : "border-primary text-foreground",
+          )}
+        >
+          <TransitionIcon kind={kind} className="size-3.5" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{summary}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+const MAX_SEGMENT_SECONDS_LABEL = (MAX_SEGMENT_FRAMES / FPS).toFixed(1);
+
+/**
+ * Where the app cuts a long Scene into two Segments. The dashed line lets clicks through; its label
+ * explains the cut and turns it into a real Scene split.
+ */
+function SegmentBoundaryMarker({
+  leftPx,
+  segmentNumber,
+  onSplit,
+}: {
+  leftPx: number;
+  segmentNumber: number;
+  onSplit: () => void;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute top-16 bottom-0 z-10 border-l border-dashed border-destructive/70"
+      style={{ left: leftPx }}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={onSplit}
+            className="pointer-events-auto absolute -top-0.5 left-0.5 flex items-center gap-0.5 rounded bg-destructive/80 px-1 text-[10px] text-white hover:bg-destructive"
+          >
+            <ScissorsIcon className="size-2.5" />#{segmentNumber}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-72">
+          {withParams(t.timelineSegmentBoundary, {
+            number: segmentNumber,
+            seconds: MAX_SEGMENT_SECONDS_LABEL,
+          })}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
 interface SceneColumnProps {
   scene: Scene;
   sceneIndex: number;
@@ -558,6 +647,7 @@ function SceneColumn({
   const selection = useAppStore((state) => state.selection);
   const select = useAppStore((state) => state.select);
   const resize = useGestureEdit();
+  const sceneActions = useSceneActions();
   const imageUrl = useAppStore((state) =>
     scene.startImageId ? state.imageUrls[scene.startImageId] : undefined,
   );
@@ -613,6 +703,12 @@ function SceneColumn({
           </span>
         </button>
       </DropZone>
+      {sceneIndex > 0 && (
+        <SceneJoinBadge
+          transition={scene.transition}
+          onClick={() => select({ kind: "scene", sceneId: scene.id })}
+        />
+      )}
       <TrackRows
         film={film}
         scene={scene}
@@ -620,16 +716,12 @@ function SceneColumn({
         layout={layout}
       />
       {boundaries.map(({ frame, segmentIndex }) => (
-        <div
+        <SegmentBoundaryMarker
           key={frame}
-          className="pointer-events-none absolute top-16 bottom-0 border-l border-dashed border-destructive/70"
-          style={{ left: (frame / FPS) * pixelsPerSecond }}
-          title={t.timelineSegmentBoundary}
-        >
-          <span className="absolute -top-0.5 left-0.5 rounded bg-destructive/80 px-1 text-[10px] text-white">
-            #{segmentIndex + 1}
-          </span>
-        </div>
+          leftPx={(frame / FPS) * pixelsPerSecond}
+          segmentNumber={segmentIndex + 1}
+          onSplit={() => sceneActions.split(scene, frame / FPS)}
+        />
       ))}
       <div
         className="absolute top-0 -right-1.5 bottom-0 z-10 w-3 cursor-ew-resize hover:bg-primary/30"
@@ -816,9 +908,7 @@ function useWheelZoom(
       const timeSec = (element.scrollLeft + offsetPx) / zoom.current;
       const next = zoom.current * Math.exp(-event.deltaY * WHEEL_ZOOM_SPEED);
       anchor.current = { timeSec, offsetPx };
-      onZoom(
-        Math.min(MAX_PIXELS_PER_SECOND, Math.max(MIN_PIXELS_PER_SECOND, next)),
-      );
+      onZoom(clampZoom(next));
     };
     element.addEventListener("wheel", handleWheel, { passive: false });
     return () => element.removeEventListener("wheel", handleWheel);
@@ -834,6 +924,13 @@ function useWheelZoom(
   }, [pixelsPerSecond]);
 
   return scroller;
+}
+
+/** The width that Scenes can fill in a Timeline of this width, without the labels and the end box. */
+export function sceneAreaWidth(timelineWidthPx: number): number {
+  return (
+    timelineWidthPx - LABEL_WIDTH_PX - END_DROP_ZONE_PX - SCROLLBAR_ALLOWANCE_PX
+  );
 }
 
 interface TimelineProps {
@@ -858,6 +955,7 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
   return (
     <div
       ref={scroller}
+      data-timeline-scroller
       className="relative min-h-0 flex-auto overflow-auto bg-muted/30 select-none"
       onPointerDown={startPan}
     >
@@ -867,7 +965,7 @@ export function Timeline({ pixelsPerSecond, onZoom, segments }: TimelineProps) {
             className="sticky left-0 z-30 flex shrink-0 items-center border-r border-b bg-background px-3 text-[10px] text-muted-foreground"
             style={{ width: LABEL_WIDTH_PX }}
           >
-            {t.timelineZoomHint}
+            <TimelineHelp />
           </div>
           <TimeRuler totalSec={totalSec} pixelsPerSecond={pixelsPerSecond} />
         </div>

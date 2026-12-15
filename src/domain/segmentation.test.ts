@@ -206,9 +206,7 @@ describe("Scene transitions in Segments", () => {
         },
       ],
     });
-    const lengths = deriveSegments(film).map(
-      (segment) => segment.frameCount,
-    );
+    const lengths = deriveSegments(film).map((segment) => segment.frameCount);
     expect(lengths).toEqual([180, 180]);
   });
 

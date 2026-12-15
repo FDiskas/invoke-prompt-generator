@@ -29,10 +29,12 @@ export interface AppSettings {
   invokeRef2vaTransformerKey: string;
   invokeTextEncoderKey: string;
   invokeTurboLoraKey: string;
+  /** Save the open Film a moment after each edit; off means only Save or Ctrl+S saves it. */
+  autosave: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  assistantProvider: "none",
+  assistantProvider: "gemini",
   openaiKey: "",
   openaiModel: "",
   geminiKey: "",
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   invokeRef2vaTransformerKey: "",
   invokeTextEncoderKey: "",
   invokeTurboLoraKey: "",
+  autosave: true,
 };
 
 const SETTINGS_KEY = "app";

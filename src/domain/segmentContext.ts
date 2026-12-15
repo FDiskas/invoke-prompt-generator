@@ -5,6 +5,7 @@ import type {
   CameraSpeed,
   Character,
   ContinuityMode,
+  DialogueLine,
   Film,
   Scene,
   SoundKind,
@@ -35,6 +36,8 @@ export interface SegmentContext {
     appearance: string;
     voice: string;
     hasReferenceImage: boolean;
+    /** A voice only: H3 never shows it, and its lines are voiceovers. */
+    offScreen: boolean;
   }[];
   cameraMoves: {
     fromSec: number;
@@ -120,11 +123,12 @@ export function buildSegmentContext(
     continuityMode: film.continuityMode,
     hasPreviousClip: segment.index > 0,
     characters: presentCharacters(film, segment).map(
-      ({ name, appearance, voice, referenceImageId }) => ({
+      ({ name, appearance, voice, referenceImageId, offScreen = false }) => ({
         name,
         appearance,
         voice,
-        hasReferenceImage: Boolean(referenceImageId),
+        hasReferenceImage: Boolean(referenceImageId) && !offScreen,
+        offScreen,
       }),
     ),
     cameraMoves: segment.cameraMoves.map((clipped) => ({
@@ -141,7 +145,7 @@ export function buildSegmentContext(
       language: languageName(clipped.item.language),
       tone: clipped.item.tone,
       text: clipped.item.text,
-      voiceover: clipped.item.voiceover ?? false,
+      voiceover: isVoiceover(film, clipped.item),
     })),
     sounds: [
       ...segment.sounds.map((clipped) => ({
@@ -172,6 +176,24 @@ function clipSeconds(segment: Segment): { startSec: number; endSec: number } {
 export function presentCharacters(film: Film, segment: Segment): Character[] {
   return film.characters.filter((character) =>
     segment.characterIds.includes(character.id),
+  );
+}
+
+/** The present Characters H3 shows: voice-only Characters bring no image and no LoRA. */
+export function shownCharacters(film: Film, segment: Segment): Character[] {
+  return presentCharacters(film, segment).filter(
+    (character) => !character.offScreen,
+  );
+}
+
+/** A line is a voiceover when the user says so, or when a voice-only Character speaks it. */
+export function isVoiceover(film: Film, line: DialogueLine): boolean {
+  return Boolean(line.voiceover) || speakerIsVoiceOnly(film, line);
+}
+
+export function speakerIsVoiceOnly(film: Film, line: DialogueLine): boolean {
+  return film.characters.some(
+    (character) => character.id === line.speakerId && character.offScreen,
   );
 }
 

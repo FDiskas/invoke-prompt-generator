@@ -195,6 +195,15 @@ describe("H3 base prompt", () => {
     );
   });
 
+  test("a voice-only Character is never introduced as in the scene", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        characters: [character("Narrator", { offScreen: true })],
+      }),
+    );
+    expect(prompt).not.toContain("Narrator is in the scene.");
+  });
+
   test("a line spoken across a cut continues across it", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({
@@ -297,6 +306,18 @@ describe("H3 base prompt", () => {
     );
     expect(prompt).toContain(
       "Jonas (S1) says in an off-screen voiceover: <d>[Lithuanian] Labas</d> while Jonas's lips remain completely closed.",
+    );
+  });
+
+  test("a voice-only speaker keeps everyone on screen silent", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        characters: [character("Narrator", { offScreen: true })],
+        dialogueLines: [line("Narrator", 1, { voiceover: true })],
+      }),
+    );
+    expect(prompt).toContain(
+      "Narrator (S1) says in an off-screen voiceover: <d>[Lithuanian] Labas</d> while everyone on screen keeps their lips completely closed.",
     );
   });
 

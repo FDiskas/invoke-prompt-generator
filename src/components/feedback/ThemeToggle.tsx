@@ -1,30 +1,21 @@
 import { MoonIcon, SunIcon } from "lucide-react";
 import { useTheme } from "next-themes";
-import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import type { ComponentProps } from "react";
 import { translate as t } from "@/i18n/translate";
+import { IconButton } from "./IconButton";
 
-export function ThemeToggle() {
+export function ThemeToggle({
+  size = "icon",
+}: Pick<ComponentProps<typeof IconButton>, "size">) {
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  const label = isDark ? t.themeLight : t.themeDark;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-        >
-          {isDark ? <SunIcon /> : <MoonIcon />}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <IconButton
+      label={isDark ? t.themeLight : t.themeDark}
+      size={size}
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+    >
+      {isDark ? <SunIcon /> : <MoonIcon />}
+    </IconButton>
   );
 }

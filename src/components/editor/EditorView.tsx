@@ -11,14 +11,15 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { ArrowLeftIcon, DownloadIcon, SettingsIcon } from "lucide-react";
 import {
-  ArrowLeftIcon,
-  DownloadIcon,
-  SettingsIcon,
-  ZoomInIcon,
-  ZoomOutIcon,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { BrandLink } from "@/components/brand/BrandLink";
 import { IconButton } from "@/components/feedback/IconButton";
@@ -26,27 +27,36 @@ import { ThemeToggle } from "@/components/feedback/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
-import { Slider } from "@/components/ui/slider";
+import { createCharacter } from "@/domain/factories";
+import { addCharacter } from "@/domain/filmEdits";
 import { filmMusicOf } from "@/domain/filmMusic";
 import { type CopiedItem, copyItem } from "@/domain/itemCopies";
-import type { Film, Scene } from "@/domain/schema";
+import type { Character, Film, Scene } from "@/domain/schema";
 import { resolveSegments } from "@/domain/segmentPrompts";
-import { filmNotices, validateFilm } from "@/domain/validation";
+import {
+  filmNotices,
+  totalSceneSeconds,
+  validateFilm,
+} from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
 import { blocksExport } from "@/invoke/invokeSetup";
 import { LANDING_PATH_FROM_APP } from "@/landing/content";
 import { cn } from "@/lib/utils";
+import { describeError } from "@/services/errorMessage";
 import { downloadFilmWorkflow } from "@/services/workflowExport";
 import { type Selection, useAppStore } from "@/state/appStore";
 import { referencedImageIds } from "@/storage/catalogTransfer";
 import {
   applyDrop,
   type DragPayload,
+  type Drop,
+  type DropResult,
   type DropTarget,
   snappedFilmMusicStart,
   snappedItemStart,
 } from "./dropRules";
 import { FilmIssues } from "./FilmIssues";
+import { HistoryButtons } from "./HistoryButtons";
 import {
   selectedItem,
   selectedSceneId,
@@ -54,19 +64,46 @@ import {
   useSceneActions,
 } from "./itemActions";
 import { Inspector } from "./Inspector";
-import { Library } from "./Library";
-import { SegmentsPanel } from "./SegmentsPanel";
 import {
-  MAX_PIXELS_PER_SECOND,
-  MIN_PIXELS_PER_SECOND,
-  Timeline,
-} from "./Timeline";
+  DEFAULT_INSPECTOR_PX,
+  InspectorSplitter,
+  useInspectorWidth,
+} from "./InspectorSplitter";
+import { LIBRARY_WIDTH_CLASS, Library } from "./Library";
+import { SegmentsPanel } from "./SegmentsPanel";
+import { SaveControl, UnsavedChangesGuard } from "./SaveControl";
+import { showNeedSpeakerToast } from "./NeedSpeakerToast";
+import { SelectionActions } from "./SelectionActions";
+import { ZoomControls } from "./ZoomControls";
+import { sceneAreaWidth, Timeline } from "./Timeline";
+import {
+  clampZoom,
+  fitZoom,
+  forgetZoom,
+  storedZoom,
+  storeZoom,
+} from "./timelineZoom";
 import { TimelineSplitter, useTimelineHeight } from "./TimelineSplitter";
 import { useInvokeSetupIssues } from "./useInvokeSetupIssues";
 
 const DRAG_ACTIVATION_PX = 5;
 const DEFAULT_PIXELS_PER_SECOND = 16;
-const BUTTON_ZOOM_FACTOR = 1.5;
+
+function ToolbarDivider() {
+  return <Separator orientation="vertical" className="mx-1.5 h-5!" />;
+}
+
+function isNewElement(payload: DragPayload): boolean {
+  return payload.kind === "newItem" || payload.kind === "newFilmMusic";
+}
+
+function needsFirstCharacter(film: Film, payload: DragPayload): boolean {
+  return (
+    payload.kind === "newItem" &&
+    payload.track === "dialogueLines" &&
+    film.characters.length === 0
+  );
+}
 
 function payloadLabel(film: Film, payload: DragPayload): string {
   switch (payload.kind) {
@@ -141,7 +178,8 @@ function copySelection(
 }
 
 /**
- * Delete removes the selected Timeline item. Ctrl+D duplicates the selected item or Scene. Ctrl+C
+ * Ctrl+S saves the Film, also while typing. Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z redo; in a text
+ * field they stay the field's own undo. Delete removes the selected Timeline item or Scene. Ctrl+D duplicates the selected item or Scene. Ctrl+C
  * copies it; Ctrl+V pastes an item into the selected Scene, or a Scene after the selected Scene
  * (at the end when none is selected). Escape returns to the Film settings.
  */
@@ -155,14 +193,25 @@ function useEditorShortcuts() {
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
+      const { selection, film, saveNow, undo, redo } = useAppStore.getState();
+      const withModifier = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (withModifier && key === "s") {
+        event.preventDefault();
+        void saveNow();
+        return;
+      }
       if (isTyping(event.target)) {
         return;
       }
-      const { selection, film } = useAppStore.getState();
       const item = selectedItem(selection);
-      const withModifier = event.ctrlKey || event.metaKey;
-      const key = event.key.toLowerCase();
-      if (event.key === "Escape") {
+      if (withModifier && (key === "y" || (key === "z" && event.shiftKey))) {
+        event.preventDefault();
+        redo();
+      } else if (withModifier && key === "z") {
+        event.preventDefault();
+        undo();
+      } else if (event.key === "Escape") {
         select({ kind: "film" });
       } else if (
         (event.key === "Delete" || event.key === "Backspace") &&
@@ -170,6 +219,9 @@ function useEditorShortcuts() {
       ) {
         event.preventDefault();
         latestActions.current.item.remove(item);
+      } else if (event.key === "Delete" && selection.kind === "scene") {
+        event.preventDefault();
+        latestActions.current.scene.remove(selection.sceneId);
       } else if (withModifier && key === "d" && item) {
         event.preventDefault();
         latestActions.current.item.duplicate(item);
@@ -253,19 +305,12 @@ const dropTargetDetection: CollisionDetection = (args) => {
     : rectIntersection(args);
 };
 
-function clampZoom(pixelsPerSecond: number): number {
-  return Math.min(
-    MAX_PIXELS_PER_SECOND,
-    Math.max(MIN_PIXELS_PER_SECOND, pixelsPerSecond),
-  );
-}
-
 export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   const film = useAppStore((state) => state.film);
   const settings = useAppStore((state) => state.settings);
   const editFilm = useAppStore((state) => state.editFilm);
   const select = useAppStore((state) => state.select);
-  const closeFilm = useAppStore((state) => state.closeFilm);
+  const requestCloseFilm = useAppStore((state) => state.requestCloseFilm);
   const ensureImageUrls = useAppStore((state) => state.ensureImageUrls);
   const loadInvokeModels = useAppStore((state) => state.loadInvokeModels);
   const [pixelsPerSecond, setPixelsPerSecond] = useState(
@@ -273,6 +318,7 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
   );
   const [activeLabel, setActiveLabel] = useState("");
   const [timelineHeight, setTimelineHeight] = useTimelineHeight();
+  const [inspectorWidth, setInspectorWidth] = useInspectorWidth();
   const timelineBox = useRef<HTMLDivElement>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -292,11 +338,42 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
     () => [snapToTimeline(pixelsPerSecond)],
     [pixelsPerSecond],
   );
-  const zoomTo = useCallback(
-    (next: number) => setPixelsPerSecond(clampZoom(next)),
-    [],
-  );
   const filmId = film?.id;
+  const zoomTo = useCallback(
+    (next: number) => {
+      const zoom = clampZoom(next);
+      setPixelsPerSecond(zoom);
+      if (filmId) storeZoom(filmId, zoom);
+    },
+    [filmId],
+  );
+
+  const zoomToFit = useCallback(() => {
+    const openedFilm = useAppStore.getState().film;
+    const width = timelineBox.current?.clientWidth ?? 0;
+    const fitted = openedFilm
+      ? fitZoom(sceneAreaWidth(width), totalSceneSeconds(openedFilm))
+      : undefined;
+    if (fitted) setPixelsPerSecond(fitted);
+  }, []);
+
+  const fitAndScrollToStart = useCallback(() => {
+    if (filmId) forgetZoom(filmId);
+    zoomToFit();
+    timelineBox.current
+      ?.querySelector<HTMLElement>("[data-timeline-scroller]")
+      ?.scrollTo({ left: 0, behavior: "smooth" });
+  }, [filmId, zoomToFit]);
+
+  useLayoutEffect(() => {
+    if (!filmId) return;
+    const remembered = storedZoom(filmId);
+    if (remembered) {
+      setPixelsPerSecond(remembered);
+    } else {
+      zoomToFit();
+    }
+  }, [filmId, zoomToFit]);
   useEditorShortcuts();
 
   useEffect(() => {
@@ -347,20 +424,47 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
     const newSceneTitle = withParams(t.sceneDefaultTitle, {
       number: current.scenes.length + 1,
     });
-    const result = applyDrop(
-      current,
-      { payload, target, position },
-      newSceneTitle,
-    );
-    if (
-      result.film === current &&
-      (payload.kind === "newItem" || payload.kind === "newFilmMusic")
-    ) {
-      toast.warning(t.timelineNoRoom);
+    const drop: Drop = { payload, target, position };
+    const result = applyDrop(current, drop, newSceneTitle);
+    if (result.film === current) {
+      explainRefusedDrop(current, drop, newSceneTitle);
     }
-    editFilm(() => result.film);
+    commitDrop(result);
+  }
+
+  /** Applies a drop; an unchanged Film is not an edit, so it adds no undo step. */
+  function commitDrop(result: DropResult) {
+    if (result.film !== useAppStore.getState().film) {
+      editFilm(() => result.film);
+    }
     if (result.selection) {
       select(result.selection);
+    }
+  }
+
+  /**
+   * Says why a new element did not land. A Dialogue Line needs a speaker: when the Film has no
+   * Character yet, the toast offers to add a voice-only narrator or a Character, and place the line.
+   */
+  function explainRefusedDrop(film: Film, drop: Drop, newSceneTitle: string) {
+    if (needsFirstCharacter(film, drop.payload)) {
+      const placeWith = (speaker: Character) => () => {
+        const latest = useAppStore.getState().film;
+        if (latest) {
+          commitDrop(
+            applyDrop(addCharacter(latest, speaker), drop, newSceneTitle),
+          );
+        }
+      };
+      showNeedSpeakerToast({
+        addNarrator: placeWith({
+          ...createCharacter(t.narratorName),
+          offScreen: true,
+        }),
+        addCharacter: placeWith(createCharacter(t.libraryNewCharacterName)),
+      });
+    } else if (isNewElement(drop.payload)) {
+      toast.warning(t.timelineNoRoom);
     }
   }
 
@@ -382,7 +486,7 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
         });
       }
     } catch (error) {
-      toast.error(withParams(t.exportFailed, { error: String(error) }), {
+      toast.error(withParams(t.exportFailed, { error: describeError(error) }), {
         id: pending,
       });
     }
@@ -397,78 +501,72 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveLabel("")}
     >
+      <UnsavedChangesGuard />
       <div className="flex h-screen w-full flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-          <BrandLink
-            href={LANDING_PATH_FROM_APP}
-            nameClassName="hidden xl:inline"
-          />
-          <Separator orientation="vertical" className="mx-2 h-6" />
+        <header
+          role="toolbar"
+          aria-label={t.editorToolbar}
+          className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b bg-background pr-3 [&>*]:shrink-0"
+        >
+          <div
+            className={cn(
+              LIBRARY_WIDTH_CLASS,
+              "flex h-full items-center border-r px-3",
+            )}
+          >
+            <BrandLink href={LANDING_PATH_FROM_APP} />
+          </div>
           <IconButton
+            className="ml-1.5"
             label={t.backToCatalog}
-            size="icon"
-            onClick={() => void closeFilm()}
+            onClick={() => void requestCloseFilm()}
           >
             <ArrowLeftIcon />
           </IconButton>
           <Input
-            className="max-w-xs font-semibold"
+            className="h-8 w-56 min-w-24 shrink! border-transparent bg-transparent font-semibold shadow-none hover:border-input focus-visible:border-ring dark:bg-transparent"
             value={film.title}
             aria-label={t.title}
             onChange={(event) =>
               editFilm((current) => ({ ...current, title: event.target.value }))
             }
           />
-          <Separator orientation="vertical" className="mx-2 h-6" />
-          <IconButton
-            label={t.zoomOut}
-            onClick={() => zoomTo(pixelsPerSecond / BUTTON_ZOOM_FACTOR)}
-          >
-            <ZoomOutIcon />
-          </IconButton>
-          <Slider
-            className="w-32"
-            aria-label={t.zoom}
-            min={Math.log2(MIN_PIXELS_PER_SECOND)}
-            max={Math.log2(MAX_PIXELS_PER_SECOND)}
-            step={0.05}
-            value={[Math.log2(pixelsPerSecond)]}
-            onValueChange={([value]) =>
-              value !== undefined && zoomTo(2 ** value)
-            }
+          <ToolbarDivider />
+          <SaveControl />
+          <ToolbarDivider />
+          <HistoryButtons />
+          <ToolbarDivider />
+          <SelectionActions />
+          <ToolbarDivider />
+          <ZoomControls
+            pixelsPerSecond={pixelsPerSecond}
+            onZoom={zoomTo}
+            onFit={fitAndScrollToStart}
           />
-          <IconButton
-            label={t.zoomIn}
-            onClick={() => zoomTo(pixelsPerSecond * BUTTON_ZOOM_FACTOR)}
+          <ToolbarDivider />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={
+              issues.length > 0 ||
+              warnings.some(blocksExport) ||
+              segments.length === 0
+            }
+            onClick={() => void exportWorkflow()}
           >
-            <ZoomInIcon />
-          </IconButton>
-          <div className="relative ml-auto flex items-center gap-2">
-            <FilmIssues
-              film={film}
-              errors={issues}
-              warnings={warnings}
-              stalePrompts={stalePrompts}
-              notices={notices}
-              segmentCount={segments.length}
-              onOpenSettings={onOpenSettings}
-            />
-            <Button
-              disabled={
-                issues.length > 0 ||
-                warnings.some(blocksExport) ||
-                segments.length === 0
-              }
-              onClick={() => void exportWorkflow()}
-            >
-              <DownloadIcon /> {t.exportWorkflow}
-            </Button>
-            <ThemeToggle />
-            <IconButton
-              label={t.settingsTitle}
-              size="icon"
-              onClick={onOpenSettings}
-            >
+            <DownloadIcon /> {t.exportWorkflow}
+          </Button>
+          <FilmIssues
+            film={film}
+            errors={issues}
+            warnings={warnings}
+            stalePrompts={stalePrompts}
+            notices={notices}
+            onOpenSettings={onOpenSettings}
+          />
+          <div className="ml-auto flex items-center gap-1 pl-2">
+            <ThemeToggle size="icon-sm" />
+            <IconButton label={t.settingsTitle} onClick={onOpenSettings}>
               <SettingsIcon />
             </IconButton>
           </div>
@@ -496,9 +594,16 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
               timeline={timelineBox}
               onChange={setTimelineHeight}
             />
-            <SegmentsPanel segments={segments} />
+            <SegmentsPanel
+              segments={segments}
+              onOpenSettings={onOpenSettings}
+            />
           </main>
-          <Inspector />
+          <InspectorSplitter
+            width={inspectorWidth ?? DEFAULT_INSPECTOR_PX}
+            onChange={setInspectorWidth}
+          />
+          <Inspector width={inspectorWidth ?? DEFAULT_INSPECTOR_PX} />
         </div>
       </div>
       <DragOverlay dropAnimation={null}>

@@ -5,6 +5,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
+import { ErrorAlert } from "@/components/feedback/ErrorAlert";
 import { useEffect, useState } from "react";
 import {
   createPromptAssistant,
@@ -21,6 +22,7 @@ import { createLora } from "@/domain/factories";
 import type { Lora } from "@/domain/schema";
 import { translate as t } from "@/i18n/translate";
 import { useAppStore } from "@/state/appStore";
+import { describeError } from "@/services/errorMessage";
 
 interface AssistButtonProps {
   kind: DescriptionKind;
@@ -47,7 +49,7 @@ export function AssistButton({ kind, text, onResult }: AssistButtonProps) {
     try {
       onResult(await assistant.expandDescription(kind, text));
     } catch (failure) {
-      setError(String(failure));
+      setError(describeError(failure));
     } finally {
       setBusy(false);
     }
@@ -64,7 +66,7 @@ export function AssistButton({ kind, text, onResult }: AssistButtonProps) {
       >
         <SparklesIcon /> {busy ? t.loading : t.assistExpand}
       </Button>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
     </div>
   );
 }

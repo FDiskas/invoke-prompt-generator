@@ -6,6 +6,7 @@ import { ConfirmDialogHost } from "@/components/feedback/confirmDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useFilmHistory } from "@/navigation/useFilmHistory";
 import { useAppUpdate } from "@/pwa/useAppUpdate";
 import { useAppStore } from "@/state/appStore";
 import { requestPersistentStorage } from "@/storage/persistentStorage";
@@ -19,6 +20,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   useAppUpdate();
+  useFilmHistory();
 
   useEffect(() => {
     void loadApp();

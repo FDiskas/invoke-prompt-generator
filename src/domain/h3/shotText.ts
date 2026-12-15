@@ -59,9 +59,10 @@ function describeLine(
 ): string {
   const speaker = naming.refer(line.speaker);
   const { id, isFirst } = speakers.idOf(line.speaker);
-  const voice = context.characters.find(
-    (character) => character.name === line.speaker,
-  )?.voice;
+  const character = context.characters.find(
+    (candidate) => candidate.name === line.speaker,
+  );
+  const voice = character?.voice;
   const voiced =
     isFirst && voice?.trim() ? `, with ${voicePhrase(voice)},` : "";
   const tone =
@@ -71,7 +72,10 @@ function describeLine(
   const words = `<d>[${line.language}] ${line.text.trim()}</d>`;
   const at = line.fromSec > 0.5 ? `At ${timestamp(line.fromSec)}, ` : "";
   if (line.voiceover) {
-    return `${at}${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${speaker}'s lips remain completely closed.`;
+    const closedLips = character?.offScreen
+      ? "everyone on screen keeps their lips completely closed"
+      : `${speaker}'s lips remain completely closed`;
+    return `${at}${speaker} (${id})${voiced} says in an off-screen voiceover${tone}: ${words} while ${closedLips}.`;
   }
   const addressee = line.addressee ? ` to ${naming.refer(line.addressee)}` : "";
   return `${at}${speaker} (${id})${voiced} says${addressee}${tone}: ${words}`;
@@ -161,9 +165,9 @@ function shotOneOpening(writing: ShotWriting, opening: string): string[] {
   const { context, naming } = writing;
   return [
     `[Shot 1] ${opening}`,
-    ...context.characters.map((character) =>
-      introduceCharacter(naming, character),
-    ),
+    ...context.characters
+      .filter((character) => !character.offScreen)
+      .map((character) => introduceCharacter(naming, character)),
     sceneAction(context, naming),
   ];
 }
@@ -224,10 +228,7 @@ export function shotOneFraming(context: SegmentContext): string {
  * yet and must not be completed early. Without this, the first Segment tries
  * to finish the whole Scene and later Segments have no action at all.
  */
-function sceneAction(
-  context: SegmentContext,
-  naming: CharacterNaming,
-): string {
+function sceneAction(context: SegmentContext, naming: CharacterNaming): string {
   const description = renderMentions(context.sceneDescription, (name) =>
     naming.refer(name),
   ).trim();

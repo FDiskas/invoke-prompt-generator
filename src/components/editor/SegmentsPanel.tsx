@@ -1,11 +1,28 @@
-import { CheckIcon, RotateCcwIcon, SparklesIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  CheckIcon,
+  PencilIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { type ComponentProps, useState } from "react";
 import { toast } from "sonner";
 import { createPromptAssistant } from "@/assistant/promptAssistant";
 import { askConfirm } from "@/components/feedback/confirmDialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  CHANGE_MARK_CLASS,
+  HighlightedTextarea,
+} from "@/components/form/HighlightedTextarea";
 import type { Film } from "@/domain/schema";
 import {
   keepSegmentPrompt,
@@ -18,6 +35,8 @@ import {
 import type { SegmentStart } from "@/domain/segmentation";
 import { framesToSeconds } from "@/domain/timing";
 import { translate as t, withParams } from "@/i18n/translate";
+import { cn } from "@/lib/utils";
+import { describeError } from "@/services/errorMessage";
 import { useAppStore } from "@/state/appStore";
 
 function formatTime(frames: number): string {
@@ -26,10 +45,13 @@ function formatTime(frames: number): string {
   return `${minutes}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
 }
 
-const STATUS_STYLE: Record<SegmentPromptStatus, string> = {
-  template: "bg-muted text-muted-foreground",
-  current: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
-  stale: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
+const STATUS_BADGE: Record<
+  SegmentPromptStatus,
+  ComponentProps<typeof Badge>["variant"]
+> = {
+  template: "secondary",
+  current: "default",
+  stale: "warning",
 };
 
 function startLabel(start: SegmentStart): string {
@@ -70,20 +92,26 @@ async function segmentsToWrite(
     : pending.filter((resolved) => !resolved.editedByUser);
 }
 
-function SegmentRow({
-  film,
-  resolved,
-}: {
+interface SegmentRowProps {
   film: Film;
   resolved: ResolvedSegment;
-}) {
+  /** The prompt of the segment before; its words are not highlighted. */
+  previousPrompt: string | undefined;
+}
+
+function SegmentRow({ film, resolved, previousPrompt }: SegmentRowProps) {
   const editFilm = useAppStore((state) => state.editFilm);
   const { segment, status } = resolved;
   const scene = film.scenes[segment.sceneIndex];
   const startFrame = segment.filmStartFrame;
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border p-3">
+    <li
+      className={cn(
+        "flex flex-col gap-2 rounded-md border p-3",
+        status === "stale" && "border-l-4 border-l-warning",
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="font-semibold">#{segment.index + 1}</span>
         <span className="text-muted-foreground">{scene?.title}</span>
@@ -99,11 +127,26 @@ function SegmentRow({
         <span className="text-muted-foreground">
           {startLabel(segment.start)}
         </span>
-        <Badge variant="outline" className={STATUS_STYLE[status]}>
-          {statusLabel(status)}
-        </Badge>
+        {status === "stale" ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant="warning" tabIndex={0}>
+                <TriangleAlertIcon />
+                {statusLabel(status)}
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-72">
+              {t.segmentsStaleHint}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Badge variant={STATUS_BADGE[status]}>{statusLabel(status)}</Badge>
+        )}
         {resolved.editedByUser && (
-          <span className="text-muted-foreground">{t.segmentsEdited}</span>
+          <Badge variant="outline">
+            <PencilIcon />
+            {t.segmentsEdited}
+          </Badge>
         )}
         <span className="ml-auto flex gap-1">
           {status === "stale" && (
@@ -139,16 +182,16 @@ function SegmentRow({
           )}
         </span>
       </div>
-      <Textarea
-        rows={4}
+      <HighlightedTextarea
         value={resolved.prompt}
-        onChange={(event) =>
+        compareWith={previousPrompt}
+        onChange={(text) =>
           editFilm((current) => ({
             ...current,
             segmentPrompts: withSegmentPrompt(current, {
               ...segmentKey(segment),
               fingerprint: resolved.fingerprint,
-              text: event.target.value,
+              text,
               editedByUser: true,
             }),
           }))
@@ -158,17 +201,47 @@ function SegmentRow({
   );
 }
 
+interface SegmentsPanelProps {
+  segments: readonly ResolvedSegment[];
+  onOpenSettings: () => void;
+}
+
+/** "Segments" with the number as a badge. */
+function SegmentCount({ count }: { count: number }) {
+  return (
+    <span className="flex items-center gap-1.5 text-sm font-semibold">
+      {t.segmentsHeading}
+      <Badge variant="secondary">{count}</Badge>
+    </span>
+  );
+}
+
 export function SegmentsPanel({
   segments,
-}: {
-  segments: readonly ResolvedSegment[];
-}) {
+  onOpenSettings,
+}: SegmentsPanelProps) {
   const film = useAppStore((state) => state.film);
   const settings = useAppStore((state) => state.settings);
   const editFilm = useAppStore((state) => state.editFilm);
   const [busy, setBusy] = useState(false);
+  const [showChanges, setShowChanges] = useState(true);
   if (!film) {
     return null;
+  }
+  const staleSegments = segments.filter(
+    (resolved) => resolved.status === "stale",
+  );
+
+  function keepAllStale() {
+    editFilm((current) =>
+      staleSegments.reduce(
+        (updated, resolved) => ({
+          ...updated,
+          segmentPrompts: keepSegmentPrompt(updated, resolved),
+        }),
+        current,
+      ),
+    );
   }
   const assistant = createPromptAssistant(settings);
   const pendingCount = segments.filter(
@@ -187,9 +260,9 @@ export function SegmentsPanel({
     try {
       const { written, declinedSegmentIndexes } =
         await assistant.writeSegmentPrompts(
-        film.title,
-        targets.map((resolved) => resolved.context),
-      );
+          film.title,
+          targets.map((resolved) => resolved.context),
+        );
       editFilm((current) =>
         written.reduce((updated, { segmentIndex, prompt }) => {
           const target = targets.find(
@@ -216,7 +289,7 @@ export function SegmentsPanel({
         );
       }
     } catch (error) {
-      toast.error(String(error));
+      toast.error(describeError(error));
     } finally {
       setBusy(false);
     }
@@ -225,13 +298,27 @@ export function SegmentsPanel({
   return (
     <section className="flex min-h-40 flex-1 flex-col">
       <div className="flex items-center gap-3 border-b px-4 py-2">
-        <h2 className="text-sm font-semibold">
-          {withParams(t.segmentsTitle, { count: segments.length })}
+        <h2>
+          <SegmentCount count={segments.length} />
         </h2>
         {pendingCount > 0 && (
           <span className="text-xs text-muted-foreground">
             {withParams(t.segmentsPending, { count: pendingCount })}
           </span>
+        )}
+        {segments.length > 1 && (
+          <div className="flex items-center gap-2">
+            <Switch
+              id="segments-show-changes"
+              checked={showChanges}
+              onCheckedChange={setShowChanges}
+            />
+            <Label htmlFor="segments-show-changes" className="text-xs">
+              <mark className={cn(CHANGE_MARK_CLASS, "text-inherit")}>
+                {t.segmentsShowChanges}
+              </mark>
+            </Label>
+          </div>
         )}
         <div className="ml-auto">
           {assistant ? (
@@ -243,21 +330,49 @@ export function SegmentsPanel({
               <SparklesIcon /> {busy ? t.loading : t.segmentsWriteWithAi}
             </Button>
           ) : (
-            <span className="text-xs text-muted-foreground">
-              {t.segmentsNoAssistant}
-            </span>
+            settings.assistantProvider !== "none" && (
+              <Button size="sm" variant="outline" onClick={onOpenSettings}>
+                <SparklesIcon /> {t.segmentsSetUpAi}
+              </Button>
+            )
           )}
         </div>
       </div>
       <ul className="flex flex-col gap-2 overflow-y-auto p-4">
+        {staleSegments.length > 0 && (
+          <li>
+            <Alert variant="warning">
+              <TriangleAlertIcon />
+              <AlertTitle>
+                {withParams(t.segmentsStaleTitle(staleSegments.length), {
+                  count: staleSegments.length,
+                })}
+              </AlertTitle>
+              <AlertDescription>
+                {t.segmentsStaleSummary}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-1"
+                  onClick={keepAllStale}
+                >
+                  <CheckIcon /> {t.segmentsKeepAll}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </li>
+        )}
         {segments.length === 0 && (
           <li className="text-sm text-muted-foreground">{t.segmentsEmpty}</li>
         )}
-        {segments.map((resolved) => (
+        {segments.map((resolved, index) => (
           <SegmentRow
             key={resolved.segment.index}
             film={film}
             resolved={resolved}
+            previousPrompt={
+              showChanges ? segments[index - 1]?.prompt : undefined
+            }
           />
         ))}
       </ul>

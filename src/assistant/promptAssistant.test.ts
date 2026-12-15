@@ -16,7 +16,7 @@ function fakeClient(
   const requests: CompletionRequest[] = [];
   return {
     requests,
-    listModels: async () => ["model-a"],
+    listModels: async () => [{ id: "model-a" }],
     complete: async (_model, request) => {
       requests.push(request);
       return answer;
@@ -219,6 +219,11 @@ describe("PromptAssistant", () => {
       contexts,
     );
     expect(client.requests[0]?.expectJson).toBe(true);
+  });
+
+  test("default settings choose Gemini but need a key first", () => {
+    expect(DEFAULT_SETTINGS.assistantProvider).toBe("gemini");
+    expect(createPromptAssistant(DEFAULT_SETTINGS)).toBeUndefined();
   });
 
   test("no assistant exists without a key", () => {

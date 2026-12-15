@@ -1,4 +1,12 @@
+import { ChevronDownIcon } from "lucide-react";
+import { ErrorAlert } from "@/components/feedback/ErrorAlert";
 import { ChoiceField } from "@/components/form/fields";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import type { InvokeModelIdentifier } from "@/domain/schema";
 import { translate as t, withParams } from "@/i18n/translate";
 import {
@@ -75,52 +83,59 @@ export function InvokeModelFields() {
     return null;
   }
   return (
-    <div className="flex flex-col gap-3">
-      <ModelField
-        label={t.settingsInvokeMainModel}
-        models={catalog.mainModels}
-        guess={frameChainGuess.main}
-        noGuess={t.settingsInvokePickInForm}
-        setting="invokeMainModelKey"
-      />
-      <ModelField
-        label={t.settingsInvokeFl2vaTransformer}
-        hint={t.settingsInvokeFl2vaTransformerHint}
-        models={transformersFor(catalog, "frameChain")}
-        guess={frameChainGuess.transformer}
-        noGuess={t.settingsInvokeModelFolder}
-        allowModelFolder
-        setting="invokeFl2vaTransformerKey"
-      />
-      <ModelField
-        label={t.settingsInvokeRef2vaTransformer}
-        hint={t.settingsInvokeRef2vaTransformerHint}
-        models={transformersFor(catalog, "reference")}
-        guess={referenceGuess.transformer}
-        noGuess={t.settingsInvokePickInForm}
-        setting="invokeRef2vaTransformerKey"
-      />
-      <ModelField
-        label={t.settingsInvokeTextEncoder}
-        hint={t.settingsInvokeTextEncoderHint}
-        models={catalog.textEncoders}
-        guess={frameChainGuess.textEncoder}
-        noGuess={t.settingsInvokeModelFolder}
-        allowModelFolder
-        setting="invokeTextEncoderKey"
-      />
-      <ModelField
-        label={t.settingsInvokeTurboLora}
-        models={catalog.loras}
-        guess={frameChainGuess.turboLora}
-        noGuess={t.settingsInvokePickInForm}
-        setting="invokeTurboLoraKey"
-      />
-      {!chosen.main && (
-        <p className="text-xs text-destructive">
-          {t.settingsInvokeNoMainModel}
-        </p>
-      )}
-    </div>
+    <Collapsible
+      defaultOpen={!chosen.main}
+      className="group/model-files flex flex-col gap-3"
+    >
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" className="justify-between px-2">
+          {t.settingsInvokeModelFiles}
+          <ChevronDownIcon className="transition-transform group-data-[state=open]/model-files:rotate-180" />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-3">
+        <ModelField
+          label={t.settingsInvokeMainModel}
+          models={catalog.mainModels}
+          guess={frameChainGuess.main}
+          noGuess={t.settingsInvokePickInForm}
+          setting="invokeMainModelKey"
+        />
+        <ModelField
+          label={t.settingsInvokeFl2vaTransformer}
+          hint={t.settingsInvokeFl2vaTransformerHint}
+          models={transformersFor(catalog, "frameChain")}
+          guess={frameChainGuess.transformer}
+          noGuess={t.settingsInvokeModelFolder}
+          allowModelFolder
+          setting="invokeFl2vaTransformerKey"
+        />
+        <ModelField
+          label={t.settingsInvokeRef2vaTransformer}
+          hint={t.settingsInvokeRef2vaTransformerHint}
+          models={transformersFor(catalog, "reference")}
+          guess={referenceGuess.transformer}
+          noGuess={t.settingsInvokePickInForm}
+          setting="invokeRef2vaTransformerKey"
+        />
+        <ModelField
+          label={t.settingsInvokeTextEncoder}
+          hint={t.settingsInvokeTextEncoderHint}
+          models={catalog.textEncoders}
+          guess={frameChainGuess.textEncoder}
+          noGuess={t.settingsInvokeModelFolder}
+          allowModelFolder
+          setting="invokeTextEncoderKey"
+        />
+        <ModelField
+          label={t.settingsInvokeTurboLora}
+          models={catalog.loras}
+          guess={frameChainGuess.turboLora}
+          noGuess={t.settingsInvokePickInForm}
+          setting="invokeTurboLoraKey"
+        />
+      </CollapsibleContent>
+      {!chosen.main && <ErrorAlert>{t.settingsInvokeNoMainModel}</ErrorAlert>}
+    </Collapsible>
   );
 }

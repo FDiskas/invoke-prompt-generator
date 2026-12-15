@@ -22,6 +22,14 @@ import {
   saveImage,
   saveSettings,
 } from "@/storage/database";
+import {
+  EMPTY_HISTORY,
+  type EditHistory,
+  type HistoryMove,
+  recordEdit,
+  redoEdit,
+  undoEdit,
+} from "./editHistory";
 
 const AUTOSAVE_DELAY_MS = 400;
 
@@ -48,6 +56,14 @@ interface AppState {
   /** MiniMax H3 models of the connected Invoke; empty without an Invoke Connection. */
   invokeModels: InvokeModelCatalog;
   invokeConnection: InvokeConnection;
+  /** Undo and redo steps of the open Film. */
+  history: EditHistory;
+  /** When the open Film was last saved. */
+  savedAt: string | undefined;
+  /** The open Film has edits that are not saved yet. */
+  unsavedChanges: boolean;
+  /** A close waits for the user to save or discard unsaved changes (manual save only). */
+  closeRequested: boolean;
   /** Reads the Invoke model list; rethrows a failed request after it marks the connection failed. */
   loadInvokeModels(): Promise<void>;
   loadApp(): Promise<void>;
@@ -55,7 +71,14 @@ interface AppState {
   createFilm(title: string): Promise<void>;
   createExampleFilm(): Promise<void>;
   openFilm(filmId: string): Promise<void>;
+  /** Closes the Film. With autosave it saves first; with manual save unsaved edits are lost. */
   closeFilm(): Promise<void>;
+  /** Closes the Film, or with manual save and unsaved edits asks first (`closeRequested`). */
+  requestCloseFilm(): Promise<void>;
+  cancelCloseFilm(): void;
+  saveNow(): Promise<void>;
+  undo(): void;
+  redo(): void;
   removeFilm(filmId: string): Promise<void>;
   /** Applies `change`, then keeps the Film length, items and Film music in step with the Scenes. */
   editFilm(change: (film: Film) => Film): void;
@@ -71,15 +94,54 @@ interface AppState {
 
 let autosaveTimer: ReturnType<typeof setTimeout> | undefined;
 
-function scheduleAutosave(film: Film): void {
+function scheduleAutosave(): void {
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(() => void saveFilm(film), AUTOSAVE_DELAY_MS);
+  autosaveTimer = setTimeout(
+    () => void useAppStore.getState().saveNow(),
+    AUTOSAVE_DELAY_MS,
+  );
 }
 
-async function flushAutosave(film: Film | undefined): Promise<void> {
-  clearTimeout(autosaveTimer);
-  if (film) {
-    await saveFilm(film);
+/** State for a Film that was just opened or created: saved, nothing to undo. */
+function openedFilm(film: Film) {
+  return {
+    film,
+    view: "editor" as const,
+    selection: { kind: "film" } as const,
+    history: EMPTY_HISTORY,
+    savedAt: film.updatedAt,
+    unsavedChanges: false,
+    closeRequested: false,
+  };
+}
+
+/** Manual save is on and the open Film has edits that closing it would lose. */
+export function mayLoseEdits(state: {
+  unsavedChanges: boolean;
+  settings: AppSettings;
+}): boolean {
+  return state.unsavedChanges && !state.settings.autosave;
+}
+
+/** True when the selected Scene, Character or item is still in the Film. */
+function selectionExists(film: Film, selection: Selection): boolean {
+  switch (selection.kind) {
+    case "film":
+      return true;
+    case "scene":
+      return film.scenes.some((scene) => scene.id === selection.sceneId);
+    case "character":
+      return film.characters.some(
+        (character) => character.id === selection.characterId,
+      );
+    case "filmMusic":
+      return (film.music ?? []).some((item) => item.id === selection.itemId);
+    default:
+      return film.scenes.some(
+        (scene) =>
+          scene.id === selection.sceneId &&
+          scene[selection.kind].some((item) => item.id === selection.itemId),
+      );
   }
 }
 
@@ -92,6 +154,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
   imageUrls: {},
   invokeModels: EMPTY_MODEL_CATALOG,
   invokeConnection: "off",
+  history: EMPTY_HISTORY,
+  savedAt: undefined,
+  unsavedChanges: false,
+  closeRequested: false,
 
   async loadInvokeModels() {
     const client = invokeClientFor(get().settings);
@@ -120,25 +186,74 @@ export const useAppStore = create<AppState>()((set, get) => ({
   async createFilm(title) {
     const film = createFilm(title);
     await saveFilm(film);
-    set({ film, view: "editor", selection: { kind: "film" } });
+    set(openedFilm(film));
   },
 
   async createExampleFilm() {
     const film = createExampleFilm();
     await saveFilm(film);
-    set({ film, view: "editor", selection: { kind: "film" } });
+    set(openedFilm(film));
   },
 
   async openFilm(filmId) {
     const film = await getFilm(filmId);
     if (film) {
-      set({ film, view: "editor", selection: { kind: "film" } });
+      set(openedFilm(film));
     }
   },
 
   async closeFilm() {
-    await flushAutosave(get().film);
-    set({ film: undefined, view: "catalog", films: await listFilms() });
+    clearTimeout(autosaveTimer);
+    const { film, unsavedChanges, settings } = get();
+    if (film && unsavedChanges && settings.autosave) {
+      await saveFilm(film);
+    }
+    set({
+      film: undefined,
+      view: "catalog",
+      history: EMPTY_HISTORY,
+      unsavedChanges: false,
+      closeRequested: false,
+      films: await listFilms(),
+    });
+  },
+
+  async requestCloseFilm() {
+    if (mayLoseEdits(get())) {
+      set({ closeRequested: true });
+      return;
+    }
+    await get().closeFilm();
+  },
+
+  cancelCloseFilm() {
+    set({ closeRequested: false });
+  },
+
+  async saveNow() {
+    clearTimeout(autosaveTimer);
+    const film = get().film;
+    if (!film) {
+      return;
+    }
+    await saveFilm(film);
+    const current = get().film;
+    if (current?.id === film.id) {
+      set({
+        savedAt: new Date().toISOString(),
+        unsavedChanges: current !== film,
+      });
+    }
+  },
+
+  undo() {
+    const { film, history } = get();
+    applyHistoryMove(film && undoEdit(history, film));
+  },
+
+  redo() {
+    const { film, history } = get();
+    applyHistoryMove(film && redoEdit(history, film));
   },
 
   async removeFilm(filmId) {
@@ -147,7 +262,7 @@ export const useAppStore = create<AppState>()((set, get) => ({
   },
 
   editFilm(change) {
-    const current = get().film;
+    const { film: current, history } = get();
     if (!current) {
       return;
     }
@@ -155,8 +270,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
       ...fitFilmToScenes(change(current)),
       updatedAt: new Date().toISOString(),
     };
-    set({ film });
-    scheduleAutosave(film);
+    set({
+      film,
+      history: recordEdit(history, current, Date.now()),
+      unsavedChanges: true,
+    });
+    autosaveIfEnabled();
   },
 
   select(selection) {
@@ -167,6 +286,9 @@ export const useAppStore = create<AppState>()((set, get) => ({
     const settings = { ...get().settings, ...change };
     set({ settings });
     await saveSettings(settings);
+    if (settings.autosave && get().unsavedChanges) {
+      await get().saveNow();
+    }
   },
 
   async addImage(file) {
@@ -205,3 +327,27 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set({ imageUrls: { ...get().imageUrls, ...urls } });
   },
 }));
+
+/** With autosave, saves the edited Film after a short pause. */
+function autosaveIfEnabled(): void {
+  if (useAppStore.getState().settings.autosave) {
+    scheduleAutosave();
+  }
+}
+
+/** Shows the Film of an undo or redo; a selection that no longer exists falls back to the Film. */
+function applyHistoryMove(move: HistoryMove | undefined): void {
+  if (!move) {
+    return;
+  }
+  const { selection } = useAppStore.getState();
+  useAppStore.setState({
+    film: move.film,
+    history: move.history,
+    unsavedChanges: true,
+    selection: selectionExists(move.film, selection)
+      ? selection
+      : { kind: "film" },
+  });
+  autosaveIfEnabled();
+}

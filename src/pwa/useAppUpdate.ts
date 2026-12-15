@@ -9,11 +9,11 @@ const SERVICE_WORKER_FROM_APP = "../sw.js";
 
 /**
  * Keeps the editor on the latest deployment: in the catalog it reloads at once; in the editor it asks first,
- * and saves the open Film before it reloads.
+ * then closes the open Film (which saves it, or asks about unsaved edits) and reloads in the catalog.
  */
 export function useAppUpdate(): void {
   const view = useAppStore((state) => state.view);
-  const closeFilm = useAppStore((state) => state.closeFilm);
+  const requestCloseFilm = useAppStore((state) => state.requestCloseFilm);
   const [newVersion, setNewVersion] = useState(false);
 
   useEffect(() => {
@@ -35,11 +35,11 @@ export function useAppUpdate(): void {
       duration: Number.POSITIVE_INFINITY,
       action: {
         label: t.appUpdateReload,
-        onClick: () => void closeFilm().then(() => window.location.reload()),
+        onClick: () => void requestCloseFilm(),
       },
     });
     return () => {
       toast.dismiss(toastId);
     };
-  }, [newVersion, view, closeFilm]);
+  }, [newVersion, view, requestCloseFilm]);
 }

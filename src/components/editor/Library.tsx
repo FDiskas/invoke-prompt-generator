@@ -2,6 +2,7 @@ import { useDraggable } from "@dnd-kit/core";
 import {
   AudioLinesIcon,
   ClapperboardIcon,
+  GripVerticalIcon,
   MessageSquareIcon,
   MusicIcon,
   PlusIcon,
@@ -37,15 +38,22 @@ function LibraryItem({ id, payload, icon, label, onClick }: LibraryItemProps) {
       {...listeners}
       onClick={onClick}
       className={cn(
-        "flex cursor-grab items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm shadow-xs select-none",
+        "group flex cursor-grab touch-none items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm shadow-xs transition select-none hover:-translate-y-px hover:border-ring hover:bg-accent hover:shadow-sm active:cursor-grabbing",
         isDragging && "opacity-50",
       )}
     >
       {icon}
       <span className="truncate">{label}</span>
+      <GripVerticalIcon
+        aria-hidden="true"
+        className="ml-auto size-4 shrink-0 text-muted-foreground/60 transition group-hover:text-foreground"
+      />
     </div>
   );
 }
+
+/** Width of the Library column; the editor header lines its brand cell up with it. */
+export const LIBRARY_WIDTH_CLASS = "w-56";
 
 export function Library() {
   const film = useAppStore((state) => state.film);
@@ -62,7 +70,12 @@ export function Library() {
   }
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r p-3">
+    <aside
+      className={cn(
+        LIBRARY_WIDTH_CLASS,
+        "flex shrink-0 flex-col gap-4 overflow-y-auto border-r p-3",
+      )}
+    >
       <section className="flex flex-col gap-2">
         <h2 className="text-xs font-semibold uppercase text-muted-foreground">
           {t.libraryElements}

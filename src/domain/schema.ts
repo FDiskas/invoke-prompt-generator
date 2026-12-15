@@ -84,6 +84,8 @@ export const characterSchema = z.object({
   language: z.string(),
   referenceImageId: z.string().optional(),
   loras: z.array(loraSchema),
+  /** A voice only, such as a narrator: never shown, and every line it speaks is a voiceover. */
+  offScreen: z.boolean().optional(),
 });
 
 export const timedItemSchema = z.object({

@@ -1,5 +1,5 @@
 import type { AspectRatio, Film, Lora, QualityLevel } from "@/domain/schema";
-import { findScene, presentCharacters } from "@/domain/segmentContext";
+import { findScene, shownCharacters } from "@/domain/segmentContext";
 import type { ResolvedSegment } from "@/domain/segmentPrompts";
 import { type ClipJoin, sameJoin } from "@/domain/sceneTransition";
 import { FPS } from "@/domain/timing";
@@ -249,7 +249,7 @@ export class FilmWorkflowBuilder {
     const column = segment.index + 1;
     const number = segment.index + 1;
 
-    const characterLoras = presentCharacters(this.film, segment).flatMap(
+    const characterLoras = shownCharacters(this.film, segment).flatMap(
       (character) =>
         character.loras.map((lora) => ({
           lora,
@@ -497,7 +497,7 @@ export class FilmWorkflowBuilder {
       graph.connect(...previousClip, tail, "video");
       sockets.push([tail, "reference"]);
     }
-    for (const character of presentCharacters(this.film, segment)) {
+    for (const character of shownCharacters(this.film, segment)) {
       if (character.referenceImageId) {
         sockets.push(
           imageReference(

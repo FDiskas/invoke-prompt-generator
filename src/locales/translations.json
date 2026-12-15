@@ -1,12 +1,90 @@
 {
+  "errorNetwork": {
+    "en": "Could not reach the server. Check the URL and the internet connection. For Invoke, also check that it runs and that its CORS setting allows this page."
+  },
+  "errorInvokeToken": {
+    "en": "Invoke refused the access token. Check the token in Settings."
+  },
+  "errorInvokeNotFound": {
+    "en": "Invoke does not know this request. Check the Invoke URL and that Invoke is version 7 or newer."
+  },
+  "errorInvokeStatus": {
+    "en": "Invoke answered with error {status}."
+  },
+  "errorNotJson": {
+    "en": "The answer was not valid JSON. Try again."
+  },
+  "errorUnexpectedAnswer": {
+    "en": "The answer had an unexpected format. Try again."
+  },
   "aspectRatio": {
     "en": "Aspect ratio"
+  },
+  "aspectLandscape": {
+    "en": "landscape"
+  },
+  "aspectPortrait": {
+    "en": "portrait"
+  },
+  "aspectSquare": {
+    "en": "square"
+  },
+  "aspectUltrawide": {
+    "en": "ultrawide"
   },
   "assistExpand": {
     "en": "Expand with AI"
   },
   "backToCatalog": {
     "en": "Back to catalog"
+  },
+  "save": {
+    "en": "Save"
+  },
+  "saveShortcut": {
+    "en": "Save now"
+  },
+  "saveOptions": {
+    "en": "Save options"
+  },
+  "saveModeAuto": {
+    "en": "Autosave"
+  },
+  "saveModeAutoHint": {
+    "en": "Saves a moment after each edit."
+  },
+  "saveModeManual": {
+    "en": "Manual save"
+  },
+  "saveModeManualHint": {
+    "en": "Saves only when you click Save or press Ctrl+S."
+  },
+  "savedAgo": {
+    "en": "Saved {time}"
+  },
+  "saving": {
+    "en": "Saving…"
+  },
+  "unsavedChanges": {
+    "en": "Unsaved changes"
+  },
+  "unsavedTitle": {
+    "en": "Save the changes to this film?"
+  },
+  "unsavedDescription": {
+    "en": "Some edits are not saved. If you close without saving, they are lost."
+  },
+  "unsavedDiscard": {
+    "en": "Don't save"
+  },
+  "unsavedSaveAndClose": {
+    "en": "Save and close"
+  },
+  "undo": {
+    "en": "Undo"
+  },
+  "redo": {
+    "en": "Redo"
   },
   "cameraMove": {
     "en": "Camera move"
@@ -89,6 +167,9 @@
   "catalogUpdated": {
     "en": "Updated {date}"
   },
+  "catalogOpenFilm": {
+    "en": "Open {title}"
+  },
   "character": {
     "en": "Character"
   },
@@ -103,6 +184,12 @@
   },
   "characterName": {
     "en": "Name"
+  },
+  "characterOffScreen": {
+    "en": "Voice only (never on screen)"
+  },
+  "characterOffScreenHint": {
+    "en": "For a narrator or a voice on the phone. The video never shows this character, and its lines are off-screen voiceovers while everyone on screen keeps their lips closed."
   },
   "characterReferenceImage": {
     "en": "Reference image"
@@ -179,9 +266,6 @@
   "filmLoras": {
     "en": "Film LoRAs"
   },
-  "filmScenesTotal": {
-    "en": "Duration: {seconds} s (sum of the scenes, set automatically)"
-  },
   "filmSettings": {
     "en": "Film settings"
   },
@@ -239,8 +323,17 @@
   "libraryNewCharacterName": {
     "en": "New character"
   },
+  "narratorName": {
+    "en": "Narrator"
+  },
   "loading": {
     "en": "Working…"
+  },
+  "showSecret": {
+    "en": "Show"
+  },
+  "hideSecret": {
+    "en": "Hide"
   },
   "loraAdd": {
     "en": "Add LoRA"
@@ -341,8 +434,8 @@
   "segmentsKeepEdits": {
     "en": "Keep my edits"
   },
-  "segmentsNoAssistant": {
-    "en": "Set an AI key in settings to write prompts with AI."
+  "segmentsSetUpAi": {
+    "en": "Set up AI to write prompts"
   },
   "segmentsOverwrite": {
     "en": "Overwrite"
@@ -359,8 +452,26 @@
   "segmentsReset": {
     "en": "Reset"
   },
-  "segmentsTitle": {
-    "en": "Segments ({count})"
+  "segmentsHeading": {
+    "en": "Segments"
+  },
+  "segmentsStaleHint": {
+    "en": "The timeline changed after this prompt was written, and the export still uses this old text. Write it again with AI, reset it, or keep it."
+  },
+  "segmentsStaleTitle": {
+    "en": {
+      "one": "{count} prompt is out of date",
+      "other": "{count} prompts are out of date"
+    }
+  },
+  "segmentsStaleSummary": {
+    "en": "The timeline changed after they were written, and the export still uses the old text. Write them again with AI, reset them one by one, or keep them."
+  },
+  "segmentsKeepAll": {
+    "en": "Keep all"
+  },
+  "segmentsShowChanges": {
+    "en": "Mark new sentences"
   },
   "segmentsWriteWithAi": {
     "en": "Write prompts with AI"
@@ -386,6 +497,9 @@
   "settingsInvokeConnected": {
     "en": "Connected. {models} MiniMax H3 model(s), {count} LoRA(s) found."
   },
+  "settingsInvokeFailed": {
+    "en": "Could not connect to Invoke"
+  },
   "settingsInvokeHint": {
     "en": "Used to list models and LoRAs and to upload reference images. Invoke needs a CORS setting for this page (see README)."
   },
@@ -404,11 +518,68 @@
   "settingsKeyMissing": {
     "en": "Enter the API key first."
   },
+  "settingsKeyRejected": {
+    "en": "The provider rejected this API key. Delete the field and paste the key again."
+  },
   "settingsKeysLocal": {
     "en": "Keys stay in this browser only. They are never part of a catalog export."
   },
   "settingsLoadModels": {
     "en": "Load models"
+  },
+  "settingsLoadModelsFailed": {
+    "en": "Could not load the models"
+  },
+  "settingsModelLight": {
+    "en": "Good for descriptions and short films. In a long film, Segment Prompts can lose detail."
+  },
+  "settingsModelShutdownAnnounced": {
+    "en": "OpenAI shuts it down on {date}"
+  },
+  "settingsModelResponsesApiOnly": {
+    "en": "Works only with the Responses API"
+  },
+  "settingsModelOutdated": {
+    "en": "Old model: short answers or no JSON"
+  },
+  "settingsModelNoSystemInstruction": {
+    "en": "No system instructions or JSON"
+  },
+  "settingsModelSpecialPurpose": {
+    "en": "Made for a different task"
+  },
+  "settingsModelSmallOutput": {
+    "en": "Answer too short for a full film"
+  },
+  "settingsModelSmallContext": {
+    "en": "Too little context for the H3 guide"
+  },
+  "settingsModelWarning": {
+    "en": "This model can write poor Segment Prompts"
+  },
+  "settingsModelUnusable": {
+    "en": "This model cannot write Segment Prompts. Choose another model."
+  },
+  "settingsModelBest": {
+    "en": "Best choice"
+  },
+  "settingsModelGroupRecommended": {
+    "en": "Recommended"
+  },
+  "settingsModelGroupLight": {
+    "en": "Light: faster, cheaper"
+  },
+  "settingsModelGroupOlderVersions": {
+    "en": "Older versions"
+  },
+  "settingsModelGroupUnsuitable": {
+    "en": "Not usable"
+  },
+  "settingsSearchModels": {
+    "en": "Search models…"
+  },
+  "settingsNoModelFound": {
+    "en": "No model found."
   },
   "settingsOpenAiKey": {
     "en": "OpenAI API key"
@@ -462,16 +633,40 @@
     "en": "no characters"
   },
   "timelineNoRoom": {
-    "en": "No free space there. Camera moves and dialogue lines cannot overlap, and a dialogue line needs a character."
+    "en": "No free space there. Camera moves and dialogue lines cannot overlap."
+  },
+  "dialogueNeedsCharacter": {
+    "en": "The film has no characters yet. A narrator speaks off screen. A character appears in the video."
+  },
+  "dialogueAddCharacterAndLine": {
+    "en": "Add a character"
+  },
+  "dialogueAddNarratorAndLine": {
+    "en": "Add a narrator"
   },
   "timelineResizeScene": {
     "en": "Drag to change the scene length"
   },
   "timelineSegmentBoundary": {
-    "en": "Segment boundary"
+    "en": "Segment {number} starts here. H3 makes at most {seconds} s of video at once, so the app cuts this scene into clips here. Shorten the scene to remove the cut, or click to split the scene here into two scenes."
   },
-  "timelineZoomHint": {
-    "en": "Wheel: zoom · Side wheel, Shift+wheel or drag empty space: scroll"
+  "timelineControls": {
+    "en": "Timeline controls"
+  },
+  "timelineSceneJoin": {
+    "en": "Join with the previous scene: {transition}. Select the scene to change it."
+  },
+  "timelineKeyWheel": {
+    "en": "Wheel"
+  },
+  "timelineKeySideWheel": {
+    "en": "Side wheel"
+  },
+  "timelineKeyDragEmpty": {
+    "en": "Drag empty space"
+  },
+  "timelineScroll": {
+    "en": "Scroll"
   },
   "title": {
     "en": "Title"
@@ -485,6 +680,9 @@
   "zoomIn": {
     "en": "Zoom in"
   },
+  "zoomFit": {
+    "en": "Fit the film to the width"
+  },
   "zoomOut": {
     "en": "Zoom out"
   },
@@ -493,6 +691,9 @@
   },
   "timelineResizeHeight": {
     "en": "Drag to resize the timeline · double-click to fit"
+  },
+  "inspectorResizeWidth": {
+    "en": "Drag to resize the panel · double-click to reset"
   },
   "style": {
     "en": "Style"
@@ -524,6 +725,9 @@
   "dialogueVoiceoverHint": {
     "en": "The speaker is heard, but their lips do not move."
   },
+  "dialogueVoiceoverVoiceOnlyHint": {
+    "en": "The speaker is a voice only, so this line is always off-screen."
+  },
   "soundKind": {
     "en": "Kind"
   },
@@ -546,7 +750,7 @@
     "en": "Music"
   },
   "filmMusicHint": {
-    "en": "Background music on the Film's own time. It plays across Scenes and goes into every Segment it covers."
+    "en": "Background music on the Film's own time. It plays across Scenes and goes into every Segment it covers. Describe it by instruments, tempo, rhythm and volume changes, not by mood. Click a phrase to add it; click it again to take it out."
   },
   "filmMusicDescription": {
     "en": "Music (instruments, tempo, dynamics)"
@@ -559,6 +763,9 @@
   },
   "settingsInvokeMainModel": {
     "en": "MiniMax H3 model"
+  },
+  "settingsInvokeModelFiles": {
+    "en": "Model files (advanced)"
   },
   "settingsInvokeTurboLora": {
     "en": "Turbo LoRA"
@@ -643,6 +850,9 @@
   },
   "sceneDescriptionHint": {
     "en": "The core of the scene: place, mood and action in time order. Every Segment Prompt of the scene is written from it. Mention a character with a tag below: @[Name] becomes the character's name, or its reference label in reference mode, and the character joins the scene. \"Write prompts with AI\" translates it, adds detail and splits the action over the scene's segments."
+  },
+  "fieldInfo": {
+    "en": "About {label}"
   },
   "landingMetaTitle": {
     "en": "Film Scene Builder – plan AI films on a timeline for Invoke and MiniMax H3"
@@ -914,6 +1124,9 @@
   "transitionFadeThroughBlack": {
     "en": "Fade through black"
   },
+  "transitionSummary": {
+    "en": "{kind}, {seconds} s"
+  },
   "transitionDuration": {
     "en": "Transition length (s)"
   },
@@ -928,6 +1141,18 @@
   },
   "duplicateScene": {
     "en": "Duplicate scene (Ctrl+D)"
+  },
+  "splitScene": {
+    "en": "Cut in two"
+  },
+  "splitSceneTitle": {
+    "en": "{title} (2)"
+  },
+  "splitSceneTooShort": {
+    "en": "This scene is too short to cut. Each part needs at least 1 s, and a dialogue line is never cut."
+  },
+  "splitItemTooShort": {
+    "en": "This item is too short to cut. Each part needs at least 0.5 s."
   },
   "sceneMentionHint": {
     "en": "Click to put a mention of this character at the cursor, or drag it into the text."
@@ -1009,5 +1234,77 @@
   },
   "landingFaqModesAnswer": {
     "en": "Use frame chain for one continuous action in one place: each segment starts on the previous segment's last frame, so the joins are invisible, but character images are not used. Use reference mode when the same characters appear in several scenes: every segment gets their reference images and keeps their face and body, but the joins are a little looser and Invoke needs the Ref2VA transformer."
+  },
+  "editorToolbar": {
+    "en": "Film tools"
+  },
+  "phrasesInstruments": {
+    "en": "Instruments"
+  },
+  "phrasesTempo": {
+    "en": "Tempo"
+  },
+  "phrasesRhythm": {
+    "en": "Rhythm"
+  },
+  "phrasesDynamics": {
+    "en": "Volume changes"
+  },
+  "phrasesAmbience": {
+    "en": "Ambience"
+  },
+  "phrasesActions": {
+    "en": "Actions"
+  },
+  "phrasesHuman": {
+    "en": "People"
+  },
+  "soundMusicHint": {
+    "en": "Background music only the audience hears, in this Scene. Describe it by instruments, tempo, rhythm and volume changes, not by mood. Click a phrase to add it; click it again to take it out."
+  },
+  "soundAmbientHint": {
+    "en": "Sounds the characters hear: ambience, sounds of actions and sounds people make without words. Click a phrase to add it; click it again to take it out."
+  },
+  "sectionLook": {
+    "en": "Look"
+  },
+  "sectionContinuity": {
+    "en": "Continuity"
+  },
+  "sectionAdvanced": {
+    "en": "Advanced"
+  },
+  "sectionTiming": {
+    "en": "Timing"
+  },
+  "sectionVoice": {
+    "en": "Voice"
+  },
+  "sectionDelivery": {
+    "en": "Delivery"
+  },
+  "filmLength": {
+    "en": "{seconds} s"
+  },
+  "filmLengthHint": {
+    "en": "Film length: the sum of the Scenes, set automatically."
+  },
+  "sceneNoCharacters": {
+    "en": "No characters yet."
+  },
+  "removeCharacterFromScene": {
+    "en": "Remove {name} from the scene"
+  },
+  "characterVoiceHint": {
+    "en": "Age, gender, pitch, timbre, speaking rate and accent. The same voice is used in every Segment."
+  },
+  "dialogueTextHint": {
+    "en": "The exact words. The video keeps them as you write them, in their own language."
+  },
+  "dialogueTonePlaceholder": {
+    "en": "calm, angry, whisper…"
+  },
+  "dialogueNeedsSpeakerTitle": {
+    "en": "Who speaks this line?"
   }
 }

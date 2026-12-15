@@ -4,17 +4,31 @@ import {
   isGeminiTextModel,
   isOpenAiTextModel,
   OpenAiClient,
+  ProviderApiError,
 } from "./providers";
 
 const realFetch = globalThis.fetch;
 const REQUEST = { system: "s", user: "u", expectJson: false };
 
 function answerWith(body: unknown) {
-  const fetchMock = mock(
-    async (_url: string, _init?: RequestInit) => Response.json(body),
+  const fetchMock = mock(async (_url: string, _init?: RequestInit) =>
+    Response.json(body),
   );
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
+}
+
+function failWith(status: number, body: string) {
+  globalThis.fetch = mock(
+    async () => new Response(body, { status }),
+  ) as unknown as typeof fetch;
+}
+
+async function listError(client: OpenAiClient | GeminiClient) {
+  return client.listModels().then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 }
 
 function sentBody(fetchMock: ReturnType<typeof answerWith>): unknown {
@@ -31,12 +45,15 @@ afterEach(() => {
 });
 
 describe("isOpenAiTextModel", () => {
-  test.each(["gpt-5", "gpt-4.1-mini", "o3", "chatgpt-4o-latest"])(
-    "accepts %s",
-    (model) => {
-      expect(isOpenAiTextModel(model)).toBe(true);
-    },
-  );
+  test.each([
+    "gpt-5",
+    "gpt-4.1-mini",
+    "o3",
+    "chatgpt-4o-latest",
+    "ft:gpt-4.1-mini-2025-04-14:acme::abc123",
+  ])("accepts %s", (model) => {
+    expect(isOpenAiTextModel(model)).toBe(true);
+  });
 
   test.each([
     "gpt-image-1",
@@ -87,8 +104,27 @@ describe("GeminiClient", () => {
         },
       ],
     });
+    const models = await new GeminiClient("k").listModels();
+    expect(models.map((model) => model.id)).toEqual(["gemini-2.5-pro"]);
+  });
+
+  test("keeps the token limits of each model", async () => {
+    answerWith({
+      models: [
+        {
+          name: "models/gemini-2.5-pro",
+          supportedGenerationMethods: ["generateContent"],
+          inputTokenLimit: 1_048_576,
+          outputTokenLimit: 65_536,
+        },
+      ],
+    });
     expect(await new GeminiClient("k").listModels()).toEqual([
-      "gemini-2.5-pro",
+      {
+        id: "gemini-2.5-pro",
+        inputTokenLimit: 1_048_576,
+        outputTokenLimit: 65_536,
+      },
     ]);
   });
 
@@ -132,7 +168,21 @@ describe("OpenAiClient", () => {
     answerWith({
       data: [{ id: "gpt-5" }, { id: "gpt-image-1" }, { id: "sora-2" }],
     });
-    expect(await new OpenAiClient("k").listModels()).toEqual(["gpt-5"]);
+    expect(await new OpenAiClient("k").listModels()).toEqual([{ id: "gpt-5" }]);
+  });
+
+  test("keeps an announced shutdown date", async () => {
+    answerWith({
+      data: [{ id: "gpt-4.1", shutdown_date: "2026-10-23" }],
+    });
+    expect(await new OpenAiClient("k").listModels()).toEqual([
+      { id: "gpt-4.1", shutdownDate: "2026-10-23" },
+    ]);
+  });
+
+  test("leaves out a shutdown date of null", async () => {
+    answerWith({ data: [{ id: "gpt-5", shutdown_date: null }] });
+    expect(await new OpenAiClient("k").listModels()).toEqual([{ id: "gpt-5" }]);
   });
 
   test("sends no tools, so the model cannot call image generation", async () => {
@@ -143,10 +193,68 @@ describe("OpenAiClient", () => {
     expect(sentBody(fetchMock)).not.toHaveProperty("tools");
   });
 
+  test("accepts a fine-tuned model whose organization name has a media word", async () => {
+    answerWith({ choices: [{ message: { content: "hello" } }] });
+    expect(
+      await new OpenAiClient("k").complete(
+        "ft:gpt-4.1-2025-04-14:image-team::abc",
+        REQUEST,
+      ),
+    ).toBe("hello");
+  });
+
   test("refuses an image model", async () => {
     answerWith({ choices: [{ message: { content: "hello" } }] });
     await expect(
       new OpenAiClient("k").complete("gpt-image-1", REQUEST),
     ).rejects.toThrow("is not a text model");
+  });
+});
+
+describe("ProviderApiError", () => {
+  const OPENAI_BAD_KEY = JSON.stringify({
+    error: {
+      message: "Incorrect API key provided: 3e7f****.",
+      type: "invalid_request_error",
+    },
+  });
+  const GEMINI_BAD_KEY = JSON.stringify({
+    error: {
+      code: 400,
+      message: "API key not valid. Please pass a valid API key.",
+      status: "INVALID_ARGUMENT",
+    },
+  });
+
+  test("keeps only the message of a JSON error", async () => {
+    failWith(401, OPENAI_BAD_KEY);
+    const error = await listError(new OpenAiClient("k"));
+    expect((error as Error).message).toBe(
+      "401: Incorrect API key provided: 3e7f****.",
+    );
+  });
+
+  test("keeps the start of a body that is not JSON", async () => {
+    failWith(502, "Bad gateway");
+    const error = await listError(new OpenAiClient("k"));
+    expect((error as Error).message).toBe("502: Bad gateway");
+  });
+
+  test("says that a 401 rejects the key", async () => {
+    failWith(401, OPENAI_BAD_KEY);
+    const error = await listError(new OpenAiClient("k"));
+    expect((error as ProviderApiError).rejectsKey()).toBe(true);
+  });
+
+  test("says that a Gemini 400 about the API key rejects the key", async () => {
+    failWith(400, GEMINI_BAD_KEY);
+    const error = await listError(new GeminiClient("k"));
+    expect((error as ProviderApiError).rejectsKey()).toBe(true);
+  });
+
+  test("does not blame the key for a server error", async () => {
+    failWith(500, JSON.stringify({ error: { message: "Server error" } }));
+    const error = await listError(new OpenAiClient("k"));
+    expect((error as ProviderApiError).rejectsKey()).toBe(false);
   });
 });

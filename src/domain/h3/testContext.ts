@@ -37,6 +37,7 @@ export function character(
     appearance: "",
     voice: "",
     hasReferenceImage: false,
+    offScreen: false,
     ...change,
   };
 }

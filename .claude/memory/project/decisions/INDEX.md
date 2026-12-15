@@ -1,9 +1,12 @@
 - [i18n-vertimai](i18n-vertimai.md) — UI i18n uses the vertimai translate-template (translations.json key→{en,lt}); English default. tags: i18n, translations, vertimai, ui-language
 - [timeline-placement-snapping](timeline-placement-snapping.md) — no overlap on camera/dialogue, Character rows, sound lanes, Film music row, duplicate/copy/paste, snapping, splitter pan/wheel. tags: timeline, snapping, music
 - [shadcn-cli-cn-import](shadcn-cli-cn-import.md) — shadcn CLI may import cn from "cn" package; fix to @/lib/utils. tags: shadcn, gotcha
+- [shadcn-first-ui](shadcn-first-ui.md) — all UI from shadcn components; messages in Alert + lucide icon, tags in Badge. tags: shadcn, ui, alert, badge
+- [secret-field-masking](secret-field-masking.md) — API key fields: SecretField, text input masked by CSS, never type=password (password managers). tags: api key, autofill, password
 - [film-style](film-style.md) — Film Style opens Shot 1 of every Segment Prompt; Scene may override or turn off. tags: style, prompt, preset
 - [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); Scene description as backbone. tags: h3, prompt, ref2va, scene-description
 - [h3-assistant-rules](h3-assistant-rules.md) — Prompt Assistant system prompts: per-kind expand rules (music/voice), H3 rules in task, refusals, text only. tags: assistant, system prompt, music, refusal
+- [assistant-model-suitability](assistant-model-suitability.md) — AI model picker: Combobox groups, disabled unusable models, Gemini token limits, OpenAI shutdown_date. tags: assistant, model, combobox
 - [h3-shot-rules](h3-shot-rules.md) — H3 shots: cut subject, Shot 1 order, lines across cuts, short sounds in shots. tags: h3, shot, scenetrans, sound
 - [landing-prerender](landing-prerender.md) — / landing prerendered + hydrated, editor at /app/, shared SEO/llms.txt text, SITE_URL. tags: landing, seo, prerender, llms
 - [deployment-nginx](deployment-nginx.md) — Dokploy Dockerfile, nginx :8080, CSP inline-script hash guard, zod jitless, cache rules. tags: deploy, nginx, csp, dokploy
@@ -11,6 +14,10 @@
 - [segment-prompt-identity](segment-prompt-identity.md) — saved prompts keyed by sceneId+scenePart, legacy segmentIndex upgraded; stale prompts listed as warnings. tags: segment prompt, stale, upgrade
 - [scene-transitions](scene-transitions.md) — per-Scene transition (seamless/cut/crossfade/fade), video_concat runs, head overlap, cut starts from text. tags: transition, concat, crossfade, cut
 - [film-length-auto-fit](film-length-auto-fit.md) — Film length = sum of Scenes, items and Film music clipped, Scene resize from gesture start. tags: duration, fit, clip
-- [scene-move-copy](scene-move-copy.md) — Scene grip drag (half = before/after, start/end), Scene copy/paste/duplicate with new ids. tags: scene, reorder, copy
+- [scene-move-copy](scene-move-copy.md) — Scene grip drag (half = before/after, start/end), Scene copy/paste/duplicate/split with new ids. tags: scene, reorder, copy, split
 - [character-mentions](character-mentions.md) — @[Name] mentions in Scene descriptions, tags insert/drag, rename, render as name or <Subject N>. tags: mention, character, description
 - [character-identity](character-identity.md) — keep Character face/body across Scenes: Ref2VA images, verbatim appearance, frame-chain notice. tags: identity, reference, appearance
+- [film-url-history](film-url-history.md) — open Film in URL hash #/film/<id> + history: Back closes Film, reload keeps it. tags: routing, history, back
+- [timeline-zoom](timeline-zoom.md) — zoom per Film: fit on first open, last manual zoom in localStorage, Fit button. tags: timeline, zoom
+- [editor-save-undo](editor-save-undo.md) — toolbar order, Save + autosave/manual menu, "Saved … ago", unsaved close dialog, Undo/Redo steps. tags: save, undo, toolbar
+- [voice-only-characters](voice-only-characters.md) — narrator/off-screen voice = Character offScreen: always voiceover, lips-closed sentence, no image/LoRA. tags: narrator, voiceover, h3

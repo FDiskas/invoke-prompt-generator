@@ -1,7 +1,12 @@
-import { AlertTriangleIcon, InfoIcon } from "lucide-react";
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { InfoIcon, TriangleAlertIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { Film } from "@/domain/schema";
 import type { ResolvedSegment } from "@/domain/segmentPrompts";
 import type { FilmNotice, ValidationIssue } from "@/domain/validation";
@@ -25,7 +30,6 @@ interface FilmIssuesProps {
   stalePrompts: readonly ResolvedSegment[];
   /** Advice about the Film itself, with a quick fix. */
   notices: readonly FilmNotice[];
-  segmentCount: number;
   onOpenSettings: () => void;
 }
 
@@ -75,6 +79,26 @@ function UseReferenceModeButton() {
   );
 }
 
+/** "error" blocks the export; "info" is advice. */
+type IssueSeverity = "error" | "info";
+
+function IssueAlert({
+  severity,
+  children,
+}: {
+  severity: IssueSeverity;
+  children: ReactNode;
+}) {
+  return (
+    <Alert variant={severity === "error" ? "destructive" : "default"}>
+      {severity === "error" ? <TriangleAlertIcon /> : <InfoIcon />}
+      <AlertDescription className="text-foreground">
+        {children}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function issuesLabel(errorCount: number, warningCount: number): string {
   const parts: string[] = [];
   if (errorCount > 0) {
@@ -88,78 +112,63 @@ function issuesLabel(errorCount: number, warningCount: number): string {
   return parts.join(", ");
 }
 
-/** The problem count in the editor header, with a list of every problem and its quick fix. */
+/** The problem count in the editor header, with a list of every problem and its quick fix; nothing when the Film has no problems. */
 export function FilmIssues({
   film,
   errors,
   warnings,
   stalePrompts,
   notices: filmNotices,
-  segmentCount,
   onOpenSettings,
 }: FilmIssuesProps) {
-  const [open, setOpen] = useState(false);
   const blocking = warnings.filter(blocksExport);
   const notices = warnings.filter((issue) => !blocksExport(issue));
   const errorCount = errors.length + blocking.length;
   const noticeCount = notices.length + stalePrompts.length + filmNotices.length;
 
   if (errorCount === 0 && noticeCount === 0) {
-    return (
-      <Badge variant="secondary">
-        {withParams(t.segmentsTitle, { count: segmentCount })}
-      </Badge>
-    );
+    return null;
   }
   return (
-    <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(!open)}>
-        <AlertTriangleIcon
-          className={errorCount > 0 ? "text-destructive" : "text-amber-500"}
-        />
-        {issuesLabel(errorCount, noticeCount)}
-      </Button>
-      {open && (
-        <ul className="absolute top-10 right-0 z-30 w-96 rounded-md border bg-popover p-3 text-sm text-popover-foreground shadow-lg">
-          {errors.map((issue, index) => (
-            <li key={`${issue.code}-${index}`} className="flex gap-2 py-1">
-              <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-              {validationMessage(film, issue)}
-            </li>
-          ))}
-          {[...blocking, ...notices].map((issue, index) => (
-            <li key={`${issue.code}-${index}`} className="flex gap-2 py-1">
-              {blocksExport(issue) ? (
-                <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-              ) : (
-                <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-              )}
-              <div className="flex flex-col items-start gap-1">
-                {invokeSetupMessage(issue)}
-                <IssueFixes issue={issue} onOpenSettings={onOpenSettings} />
-              </div>
-            </li>
-          ))}
-          {filmNotices.map((notice) => (
-            <li key={notice.code} className="flex gap-2 py-1">
-              <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-              <div className="flex flex-col items-start gap-1">
-                {filmNoticeMessage(notice)}
-                <UseReferenceModeButton />
-              </div>
-            </li>
-          ))}
-          {stalePrompts.map((resolved) => (
-            <li
-              key={`stale-${resolved.segment.index}`}
-              className="flex gap-2 py-1"
-            >
-              <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-              {stalePromptMessage(resolved)}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm">
+          <TriangleAlertIcon
+            className={errorCount > 0 ? "text-destructive" : undefined}
+          />
+          {issuesLabel(errorCount, noticeCount)}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        className="flex max-h-[70vh] w-96 flex-col gap-2 overflow-y-auto"
+      >
+        {errors.map((issue, index) => (
+          <IssueAlert key={`${issue.code}-${index}`} severity="error">
+            {validationMessage(film, issue)}
+          </IssueAlert>
+        ))}
+        {[...blocking, ...notices].map((issue, index) => (
+          <IssueAlert
+            key={`${issue.code}-${index}`}
+            severity={blocksExport(issue) ? "error" : "info"}
+          >
+            {invokeSetupMessage(issue)}
+            <IssueFixes issue={issue} onOpenSettings={onOpenSettings} />
+          </IssueAlert>
+        ))}
+        {filmNotices.map((notice) => (
+          <IssueAlert key={notice.code} severity="info">
+            {filmNoticeMessage(notice)}
+            <UseReferenceModeButton />
+          </IssueAlert>
+        ))}
+        {stalePrompts.map((resolved) => (
+          <IssueAlert key={`stale-${resolved.segment.index}`} severity="info">
+            {stalePromptMessage(resolved)}
+          </IssueAlert>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

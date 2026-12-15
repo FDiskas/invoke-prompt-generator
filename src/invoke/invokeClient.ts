@@ -22,6 +22,17 @@ export interface InvokeConnectionSettings {
   token: string;
 }
 
+/** Invoke answered with an HTTP error status. */
+export class InvokeApiError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Invoke ${status} ${statusText}`);
+    this.name = "InvokeApiError";
+  }
+}
+
 /** The optional Invoke Connection: lists models and uploads Reference Images, never runs workflows. */
 export class InvokeClient {
   private readonly baseUrl: string;
@@ -58,7 +69,7 @@ export class InvokeClient {
       headers,
     });
     if (!response.ok) {
-      throw new Error(`Invoke ${response.status} ${response.statusText}`);
+      throw new InvokeApiError(response.status, response.statusText);
     }
     return response.json();
   }

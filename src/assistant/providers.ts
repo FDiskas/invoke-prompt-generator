@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type ModelInfo, openAiBaseModel } from "./modelSuitability";
 
 export interface CompletionRequest {
   system: string;
@@ -7,7 +8,8 @@ export interface CompletionRequest {
 }
 
 export interface LanguageModelClient {
-  listModels(): Promise<string[]>;
+  /** Text models only: media and non-chat models are left out. */
+  listModels(): Promise<ModelInfo[]>;
   complete(model: string, request: CompletionRequest): Promise<string>;
 }
 
@@ -23,12 +25,51 @@ function refuseMediaModel(model: string): void {
   }
 }
 
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const MAX_ERROR_LENGTH = 300;
+
+/** Gemini answers a bad key with 400 and this text, not with 401. */
+const KEY_REJECTED_TEXT = /api key/i;
+
+/** OpenAI and Gemini both wrap a failure as { error: { message } }. */
+const apiErrorSchema = z.object({ error: z.object({ message: z.string() }) });
+
+export class ProviderApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ProviderApiError";
+  }
+
+  rejectsKey(): boolean {
+    return (
+      this.status === HTTP_UNAUTHORIZED ||
+      this.status === HTTP_FORBIDDEN ||
+      KEY_REJECTED_TEXT.test(this.message)
+    );
+  }
+}
+
+function errorMessageOf(body: string): string {
+  try {
+    const parsed = apiErrorSchema.safeParse(JSON.parse(body));
+    if (parsed.success) return parsed.data.error.message;
+  } catch {
+    // Not JSON: show the start of the raw body.
+  }
+  return body.slice(0, MAX_ERROR_LENGTH);
+}
+
 async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
   const response = await fetch(url, init);
   if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `${response.status} ${response.statusText}: ${body.slice(0, 300)}`,
+    const message = errorMessageOf(await response.text());
+    throw new ProviderApiError(
+      response.status,
+      `${response.status}: ${message}`,
     );
   }
   return response.json();
@@ -38,11 +79,17 @@ const OPENAI_BASE = "https://api.openai.com/v1";
 const OPENAI_CHAT_MODEL = /^(gpt-|o\d|chatgpt-)/;
 
 export function isOpenAiTextModel(model: string): boolean {
-  return OPENAI_CHAT_MODEL.test(model) && !MEDIA_OR_NON_CHAT_MODEL.test(model);
+  const baseModel = openAiBaseModel(model);
+  return (
+    OPENAI_CHAT_MODEL.test(baseModel) &&
+    !MEDIA_OR_NON_CHAT_MODEL.test(baseModel)
+  );
 }
 
 const openAiModelsSchema = z.object({
-  data: z.array(z.object({ id: z.string() })),
+  data: z.array(
+    z.object({ id: z.string(), shutdown_date: z.string().nullish() }),
+  ),
 });
 const openAiChatSchema = z.object({
   choices: z
@@ -53,20 +100,22 @@ const openAiChatSchema = z.object({
 export class OpenAiClient implements LanguageModelClient {
   constructor(private readonly apiKey: string) {}
 
-  async listModels(): Promise<string[]> {
+  async listModels(): Promise<ModelInfo[]> {
     const json = await fetchJson(`${OPENAI_BASE}/models`, {
       headers: this.headers(),
     });
     return openAiModelsSchema
       .parse(json)
-      .data.map((model) => model.id)
-      .filter(isOpenAiTextModel)
-      .sort();
+      .data.filter((model) => isOpenAiTextModel(model.id))
+      .map((model) => ({
+        id: model.id,
+        ...(model.shutdown_date ? { shutdownDate: model.shutdown_date } : {}),
+      }));
   }
 
   /** Chat Completions without `tools` or `audio` can only answer with text. */
   async complete(model: string, request: CompletionRequest): Promise<string> {
-    refuseMediaModel(model);
+    refuseMediaModel(openAiBaseModel(model));
     const json = await fetchJson(`${OPENAI_BASE}/chat/completions`, {
       method: "POST",
       headers: { ...this.headers(), "Content-Type": "application/json" },
@@ -101,6 +150,8 @@ const geminiModelsSchema = z.object({
     z.object({
       name: z.string(),
       supportedGenerationMethods: z.array(z.string()).default([]),
+      inputTokenLimit: z.number().optional(),
+      outputTokenLimit: z.number().optional(),
     }),
   ),
 });
@@ -119,7 +170,7 @@ const geminiContentSchema = z.object({
 export class GeminiClient implements LanguageModelClient {
   constructor(private readonly apiKey: string) {}
 
-  async listModels(): Promise<string[]> {
+  async listModels(): Promise<ModelInfo[]> {
     const json = await fetchJson(
       `${GEMINI_BASE}/models?pageSize=${GEMINI_PAGE_SIZE}`,
       { headers: this.headers() },
@@ -129,9 +180,12 @@ export class GeminiClient implements LanguageModelClient {
       .models.filter((model) =>
         model.supportedGenerationMethods.includes("generateContent"),
       )
-      .map((model) => model.name.replace(/^models\//, ""))
-      .filter(isGeminiTextModel)
-      .sort();
+      .map(({ name, inputTokenLimit, outputTokenLimit }) => ({
+        id: name.replace(/^models\//, ""),
+        inputTokenLimit,
+        outputTokenLimit,
+      }))
+      .filter((model) => isGeminiTextModel(model.id));
   }
 
   async complete(model: string, request: CompletionRequest): Promise<string> {

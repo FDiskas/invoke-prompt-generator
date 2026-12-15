@@ -5,9 +5,15 @@ import {
   DicesIcon,
   ScissorsIcon,
   Trash2Icon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
+import { ErrorAlert } from "@/components/feedback/ErrorAlert";
+import { PhraseSuggestions } from "@/components/form/PhraseSuggestions";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { MUSIC_PHRASES, SOUND_PHRASES } from "@/domain/soundPhrases";
 import type { ReactNode } from "react";
+import { IconButton } from "@/components/feedback/IconButton";
 import {
   ChoiceField,
   choicesOf,
@@ -17,7 +23,13 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/form/fields";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { randomSeed } from "@/domain/factories";
 import {
   renameCharacter,
@@ -26,30 +38,29 @@ import {
   moveScene,
   removeCharacter,
   removeCharacterFromScene,
-  removeScene,
   setDialogueSpeaker,
   setDialogueText,
-  splitDialogueLine,
   type TrackName,
   updateCharacter,
   updateScene,
   updateTrackItem,
 } from "@/domain/filmEdits";
 import {
-  ASPECT_RATIOS,
   CAMERA_AMPLITUDES,
   CAMERA_MOVEMENTS,
   CAMERA_SPEEDS,
   type CameraMove,
+  type Character,
   type ContinuityMode,
   type DialogueLine,
   type Film,
-  type QualityLevel,
+  QUALITY_LEVELS,
   type Scene,
   SHOT_TYPES,
   type Sound,
   type SoundKind,
 } from "@/domain/schema";
+import { speakerIsVoiceOnly } from "@/domain/segmentContext";
 import {
   filmMusicOf,
   moveFilmMusic,
@@ -63,11 +74,13 @@ import { modelChoiceOf } from "@/services/workflowExport";
 import { MAX_DIALOGUE_SECONDS } from "@/domain/timing";
 import { totalSceneSeconds } from "@/domain/validation";
 import { translate as t, withParams } from "@/i18n/translate";
-import { cn } from "@/lib/utils";
 import { type Selection, useAppStore } from "@/state/appStore";
 import { AssistButton, ImagePicker, LoraListEditor } from "./inspectorWidgets";
 import { useItemActions, useSceneActions } from "./itemActions";
+import { aspectRatioChoices } from "@/components/film/AspectRatioIcon";
+import { qualityLabel } from "@/components/film/qualityLabel";
 import { StyleField } from "./StyleField";
+import { InspectorAdvancedSection, InspectorSection } from "./InspectorSection";
 import { SceneDescriptionField } from "./SceneDescriptionField";
 import { TransitionField } from "./TransitionField";
 import { useGestureEdit } from "./useGestureEdit";
@@ -96,14 +109,9 @@ function Panel({
 
 function DeleteButton({ onDelete }: { onDelete: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onClick={onDelete}
-      aria-label={t.delete}
-    >
+    <IconButton label={t.delete} onClick={onDelete}>
       <Trash2Icon />
-    </Button>
+    </IconButton>
   );
 }
 
@@ -112,15 +120,9 @@ function ItemActions({ item }: { item: ItemRef }) {
   const actions = useItemActions();
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => actions.duplicate(item)}
-        aria-label={t.duplicate}
-        title={t.duplicate}
-      >
+      <IconButton label={t.duplicate} onClick={() => actions.duplicate(item)}>
         <CopyIcon />
-      </Button>
+      </IconButton>
       <DeleteButton onDelete={() => actions.remove(item)} />
     </>
   );
@@ -129,12 +131,10 @@ function ItemActions({ item }: { item: ItemRef }) {
 function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
   const set = (change: Partial<Film>) =>
     editFilm((current) => ({ ...current, ...change }));
-  const qualities: { value: QualityLevel; label: string }[] = [
-    { value: "low", label: t.qualityLow },
-    { value: "medium", label: t.qualityMedium },
-    { value: "high", label: t.qualityHigh },
-    { value: "ultra", label: t.qualityUltra },
-  ];
+  const qualities = QUALITY_LEVELS.map((quality) => ({
+    value: quality,
+    label: qualityLabel(quality),
+  }));
   const continuityModes: { value: ContinuityMode; label: string }[] = [
     { value: "frameChain", label: t.continuityFrameChain },
     { value: "reference", label: t.continuityReference },
@@ -147,92 +147,99 @@ function FilmInspector({ film, editFilm }: { film: Film; editFilm: EditFilm }) {
     modelChoiceOf(settings),
     film.continuityMode,
   );
+  const modeHint =
+    film.continuityMode === "reference"
+      ? t.continuityReferenceHint
+      : t.continuityFrameChainHint;
+  const continuityHint = transformer
+    ? `${modeHint} ${withParams(t.continuityTransformerUses, { name: transformer.name })}`
+    : modeHint;
   const turboLoraHint = turboLora
     ? withParams(t.turboLoraUses, { name: turboLora.name })
     : t.turboLoraPickInSettings;
 
   return (
-    <Panel title={t.filmSettings}>
+    <Panel
+      title={t.filmSettings}
+      actions={
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="secondary" tabIndex={0}>
+              {withParams(t.filmLength, { seconds: scenesSec.toFixed(1) })}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>{t.filmLengthHint}</TooltipContent>
+        </Tooltip>
+      }
+    >
       <TextField
         label={t.title}
         value={film.title}
         onChange={(title) => set({ title })}
       />
-      <p className="text-xs text-muted-foreground">
-        {withParams(t.filmScenesTotal, { seconds: scenesSec.toFixed(1) })}
-      </p>
-      <StyleField
-        value={film.style}
-        onChange={(style) => set({ style })}
-        hint={t.styleFilmHint}
-      />
-      <ChoiceField
-        label={t.quality}
-        value={film.quality}
-        choices={qualities}
-        onChange={(quality) => set({ quality })}
-      />
-      <ChoiceField
-        label={t.aspectRatio}
-        value={film.aspectRatio}
-        choices={choicesOf(ASPECT_RATIOS)}
-        onChange={(aspectRatio) => set({ aspectRatio })}
-      />
-      <ChoiceField
-        label={t.continuityMode}
-        value={film.continuityMode}
-        choices={continuityModes}
-        onChange={(continuityMode) => set({ continuityMode })}
-      />
-      <p className="text-xs text-muted-foreground">
-        {film.continuityMode === "reference"
-          ? t.continuityReferenceHint
-          : t.continuityFrameChainHint}
-      </p>
-      {(transformer || film.continuityMode === "reference") && (
-        <p
-          className={cn(
-            "text-xs",
-            transformer ? "text-muted-foreground" : "text-destructive",
-          )}
-        >
-          {transformer
-            ? withParams(t.continuityTransformerUses, {
-                name: transformer.name,
-              })
-            : t.continuityTransformerMissing}
-        </p>
-      )}
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
-          <NumberField
-            label={t.seed}
-            value={film.seed}
-            step={1}
-            onChange={(seed) => set({ seed: Math.round(seed) })}
-          />
+      <InspectorSection title={t.sectionLook}>
+        <StyleField
+          value={film.style}
+          onChange={(style) => set({ style })}
+          hint={t.styleFilmHint}
+        />
+        <ChoiceField
+          label={t.aspectRatio}
+          value={film.aspectRatio}
+          choices={aspectRatioChoices()}
+          onChange={(aspectRatio) => set({ aspectRatio })}
+        />
+        <ChoiceField
+          label={t.quality}
+          value={film.quality}
+          choices={qualities}
+          onChange={(quality) => set({ quality })}
+        />
+      </InspectorSection>
+      <InspectorSection title={t.sectionContinuity}>
+        <ChoiceField
+          label={t.continuityMode}
+          value={film.continuityMode}
+          choices={continuityModes}
+          onChange={(continuityMode) => set({ continuityMode })}
+          hint={continuityHint}
+        />
+        {!transformer && film.continuityMode === "reference" && (
+          <ErrorAlert>{t.continuityTransformerMissing}</ErrorAlert>
+        )}
+      </InspectorSection>
+      <InspectorAdvancedSection title={t.sectionAdvanced}>
+        <div className="flex items-end gap-2">
+          <div className="flex-1">
+            <NumberField
+              label={t.seed}
+              value={film.seed}
+              step={1}
+              onChange={(seed) => set({ seed: Math.round(seed) })}
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => set({ seed: randomSeed() })}
+            aria-label={t.seedRandom}
+          >
+            <DicesIcon />
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => set({ seed: randomSeed() })}
-          aria-label={t.seedRandom}
-        >
-          <DicesIcon />
-        </Button>
-      </div>
-      <SwitchField
-        id="turbo-lora"
-        label={t.turboLora}
-        checked={film.useTurboLora}
-        onChange={(useTurboLora) => set({ useTurboLora })}
-        hint={film.useTurboLora ? turboLoraHint : undefined}
-      />
-      <LoraListEditor
-        label={t.filmLoras}
-        loras={film.loras}
-        onChange={(loras) => set({ loras })}
-      />
+        <SwitchField
+          id="turbo-lora"
+          label={t.turboLora}
+          checked={film.useTurboLora}
+          onChange={(useTurboLora) => set({ useTurboLora })}
+          hint={film.useTurboLora ? turboLoraHint : undefined}
+        />
+        <LoraListEditor
+          label={t.filmLoras}
+          loras={film.loras}
+          onChange={(loras) => set({ loras })}
+        />
+      </InspectorAdvancedSection>
     </Panel>
   );
 }
@@ -246,7 +253,6 @@ function SceneInspector({
   scene: Scene;
   editFilm: EditFilm;
 }) {
-  const select = useAppStore((state) => state.select);
   const set = (change: Partial<Scene>) =>
     editFilm((current) => updateScene(current, scene.id, change));
   const characters = film.characters.filter((character) =>
@@ -263,41 +269,35 @@ function SceneInspector({
       title={t.scene}
       actions={
         <>
-          <Button
-            variant="ghost"
-            size="icon-sm"
+          <IconButton
+            label={t.moveLeft}
             onClick={() =>
               editFilm((current) => moveScene(current, scene.id, -1))
             }
-            aria-label={t.moveLeft}
           >
             <ArrowLeftIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
+          </IconButton>
+          <IconButton
+            label={t.moveRight}
             onClick={() =>
               editFilm((current) => moveScene(current, scene.id, 1))
             }
-            aria-label={t.moveRight}
           >
             <ArrowRightIcon />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
+          </IconButton>
+          <IconButton
+            label={t.duplicateScene}
             onClick={() => sceneActions.duplicate(scene.id)}
-            aria-label={t.duplicateScene}
-            title={t.duplicateScene}
           >
             <CopyIcon />
-          </Button>
-          <DeleteButton
-            onDelete={() => {
-              editFilm((current) => removeScene(current, scene.id));
-              select({ kind: "film" });
-            }}
-          />
+          </IconButton>
+          <IconButton
+            label={t.splitScene}
+            onClick={() => sceneActions.split(scene, scene.durationSec / 2)}
+          >
+            <ScissorsIcon />
+          </IconButton>
+          <DeleteButton onDelete={() => sceneActions.remove(scene.id)} />
         </>
       }
     >
@@ -305,13 +305,6 @@ function SceneInspector({
         label={t.title}
         value={scene.title}
         onChange={(title) => set({ title })}
-      />
-      <StyleField
-        key={scene.id}
-        value={scene.style}
-        onChange={(style) => set({ style })}
-        filmStyle={film.style ?? ""}
-        hint={t.styleSceneHint}
       />
       <SceneDescriptionField
         value={scene.description}
@@ -325,55 +318,67 @@ function SceneInspector({
           />
         }
       />
-      <NumberField
-        label={t.sceneDuration}
-        value={scene.durationSec}
-        onChange={(durationSec) =>
-          resize.edit((start) =>
-            updateScene(start, scene.id, {
-              durationSec: Math.max(MIN_SCENE_SECONDS, durationSec),
-            }),
-          )
-        }
-        onCommit={resize.end}
-      />
-      <ImagePicker
-        label={t.sceneStartImage}
-        imageId={scene.startImageId}
-        onChange={(startImageId) => set({ startImageId })}
-      />
-      {!isFirstScene && (
-        <TransitionField
-          value={scene.transition}
-          onChange={(transition) => set({ transition })}
-        />
-      )}
-      <Field
-        label={t.characters}
-        hint={characters.length === 0 ? t.sceneCharactersHint : undefined}
-      >
-        <div className="flex flex-wrap gap-1">
-          {characters.map((character) => (
-            <span
-              key={character.id}
-              className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
-            >
-              {character.name}
-              <button
-                type="button"
-                aria-label={t.remove}
-                onClick={() =>
-                  editFilm((current) =>
-                    removeCharacterFromScene(current, scene.id, character.id),
-                  )
-                }
-              >
-                <XIcon className="size-3" />
-              </button>
-            </span>
-          ))}
-        </div>
+      <Field label={t.characters} hint={t.sceneCharactersHint}>
+        {characters.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t.sceneNoCharacters}</p>
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {characters.map((character) => (
+              <Badge key={character.id} variant="outline" className="pr-1">
+                {character.name}
+                <button
+                  type="button"
+                  className="rounded-full hover:text-destructive"
+                  aria-label={withParams(t.removeCharacterFromScene, {
+                    name: character.name,
+                  })}
+                  onClick={() =>
+                    editFilm((current) =>
+                      removeCharacterFromScene(current, scene.id, character.id),
+                    )
+                  }
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        )}
       </Field>
+      <InspectorSection title={t.sectionLook}>
+        <StyleField
+          key={scene.id}
+          value={scene.style}
+          onChange={(style) => set({ style })}
+          filmStyle={film.style ?? ""}
+          hint={t.styleSceneHint}
+        />
+        <ImagePicker
+          label={t.sceneStartImage}
+          imageId={scene.startImageId}
+          onChange={(startImageId) => set({ startImageId })}
+        />
+      </InspectorSection>
+      <InspectorSection title={t.sectionTiming}>
+        <NumberField
+          label={t.sceneDuration}
+          value={scene.durationSec}
+          onChange={(durationSec) =>
+            resize.edit((start) =>
+              updateScene(start, scene.id, {
+                durationSec: Math.max(MIN_SCENE_SECONDS, durationSec),
+              }),
+            )
+          }
+          onCommit={resize.end}
+        />
+        {!isFirstScene && (
+          <TransitionField
+            value={scene.transition}
+            onChange={(transition) => set({ transition })}
+          />
+        )}
+      </InspectorSection>
     </Panel>
   );
 }
@@ -418,6 +423,54 @@ function CharacterInspector({
         }
         onCommit={rename.end}
       />
+      <SwitchField
+        id={`off-screen-${character.id}`}
+        label={t.characterOffScreen}
+        hint={t.characterOffScreenHint}
+        checked={character.offScreen ?? false}
+        onChange={(offScreen) => set({ offScreen })}
+      />
+      {!character.offScreen && (
+        <OnScreenCharacterFields film={film} character={character} set={set} />
+      )}
+      <InspectorSection title={t.sectionVoice}>
+        <TextAreaField
+          label={t.characterVoice}
+          value={character.voice}
+          rows={2}
+          hint={t.characterVoiceHint}
+          onChange={(voice) => set({ voice })}
+          action={
+            <AssistButton
+              kind="voice"
+              text={character.voice}
+              onResult={(voice) => set({ voice })}
+            />
+          }
+        />
+        <TextField
+          label={t.language}
+          value={character.language}
+          placeholder="lt, en, de…"
+          onChange={(language) => set({ language })}
+        />
+      </InspectorSection>
+    </Panel>
+  );
+}
+
+/** What only a Character that the video shows needs: its look, image and LoRAs. */
+function OnScreenCharacterFields({
+  film,
+  character,
+  set,
+}: {
+  film: Film;
+  character: Character;
+  set: (change: Partial<Character>) => void;
+}) {
+  return (
+    <InspectorSection title={t.sectionLook}>
       <TextAreaField
         label={t.characterAppearance}
         value={character.appearance}
@@ -432,41 +485,23 @@ function CharacterInspector({
           />
         }
       />
-      <TextAreaField
-        label={t.characterVoice}
-        value={character.voice}
-        rows={2}
-        onChange={(voice) => set({ voice })}
-        action={
-          <AssistButton
-            kind="voice"
-            text={character.voice}
-            onResult={(voice) => set({ voice })}
-          />
-        }
-      />
-      <TextField
-        label={t.language}
-        value={character.language}
-        placeholder="lt, en, de…"
-        onChange={(language) => set({ language })}
-      />
       <ImagePicker
         label={t.characterReferenceImage}
         imageId={character.referenceImageId}
         onChange={(referenceImageId) => set({ referenceImageId })}
       />
       {film.continuityMode === "frameChain" && character.referenceImageId && (
-        <p className="text-xs text-muted-foreground">
-          {t.characterImageUnusedHint}
-        </p>
+        <Alert variant="warning">
+          <TriangleAlertIcon />
+          <AlertDescription>{t.characterImageUnusedHint}</AlertDescription>
+        </Alert>
       )}
       <LoraListEditor
         label={t.characterLoras}
         loras={character.loras}
         onChange={(loras) => set({ loras })}
       />
-    </Panel>
+    </InspectorSection>
   );
 }
 
@@ -482,33 +517,39 @@ function TimingFields({
   sceneId,
   item,
   editFilm,
+  children,
 }: {
   track: TrackName;
   sceneId: string;
   item: { id: string; startSec: number; endSec: number };
   editFilm: EditFilm;
+  /** Shown under the times, such as a warning about the length. */
+  children?: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <NumberField
-        label={t.start}
-        value={item.startSec}
-        onChange={(startSec) =>
-          editFilm((current) =>
-            updateTrackItem(current, sceneId, track, item.id, { startSec }),
-          )
-        }
-      />
-      <NumberField
-        label={t.end}
-        value={item.endSec}
-        onChange={(endSec) =>
-          editFilm((current) =>
-            updateTrackItem(current, sceneId, track, item.id, { endSec }),
-          )
-        }
-      />
-    </div>
+    <InspectorSection title={t.sectionTiming}>
+      <div className="grid grid-cols-2 gap-2">
+        <NumberField
+          label={t.start}
+          value={item.startSec}
+          onChange={(startSec) =>
+            editFilm((current) =>
+              updateTrackItem(current, sceneId, track, item.id, { startSec }),
+            )
+          }
+        />
+        <NumberField
+          label={t.end}
+          value={item.endSec}
+          onChange={(endSec) =>
+            editFilm((current) =>
+              updateTrackItem(current, sceneId, track, item.id, { endSec }),
+            )
+          }
+        />
+      </div>
+      {children}
+    </InspectorSection>
   );
 }
 
@@ -529,6 +570,8 @@ function DialogueInspector({
     label: character.name,
   }));
   const tooLong = item.endSec - item.startSec > MAX_DIALOGUE_SECONDS;
+  const voiceOnlySpeaker = speakerIsVoiceOnly(film, item);
+  const itemActions = useItemActions();
 
   return (
     <Panel
@@ -539,80 +582,102 @@ function DialogueInspector({
         />
       }
     >
-      <ChoiceField
-        label={t.dialogueSpeaker}
-        value={item.speakerId}
-        choices={characterChoices}
-        onChange={(speakerId) =>
-          editFilm((current) =>
-            setDialogueSpeaker(
-              current,
-              { sceneId, itemId: item.id },
-              speakerId,
-            ),
-          )
-        }
-      />
-      <ChoiceField
-        label={t.dialogueAddressee}
-        value={item.addresseeId ?? NOBODY}
-        choices={[
-          { value: NOBODY, label: t.dialogueNobody },
-          ...characterChoices,
-        ]}
-        onChange={(addresseeId) =>
-          set({ addresseeId: addresseeId === NOBODY ? undefined : addresseeId })
-        }
-      />
       <TextAreaField
         label={t.dialogueText}
         value={item.text}
         rows={3}
+        hint={t.dialogueTextHint}
         onChange={(text) =>
           editFilm((current) => setDialogueText(current, sceneId, item, text))
         }
       />
-      <TextField
-        label={t.language}
-        value={item.language}
-        placeholder="lt, en, de…"
-        onChange={(language) => set({ language })}
-      />
-      <TextField
-        label={t.dialogueTone}
-        value={item.tone}
-        onChange={(tone) => set({ tone })}
-      />
-      <SwitchField
-        id={`voiceover-${item.id}`}
-        label={t.dialogueVoiceover}
-        hint={t.dialogueVoiceoverHint}
-        checked={item.voiceover ?? false}
-        onChange={(voiceover) => set({ voiceover })}
-      />
+      <div className="grid grid-cols-2 gap-2">
+        <ChoiceField
+          label={t.dialogueSpeaker}
+          value={item.speakerId}
+          choices={characterChoices}
+          onChange={(speakerId) =>
+            editFilm((current) =>
+              setDialogueSpeaker(
+                current,
+                { sceneId, itemId: item.id },
+                speakerId,
+              ),
+            )
+          }
+        />
+        <ChoiceField
+          label={t.dialogueAddressee}
+          value={item.addresseeId ?? NOBODY}
+          choices={[
+            { value: NOBODY, label: t.dialogueNobody },
+            ...characterChoices,
+          ]}
+          onChange={(addresseeId) =>
+            set({
+              addresseeId: addresseeId === NOBODY ? undefined : addresseeId,
+            })
+          }
+        />
+      </div>
+      <InspectorSection title={t.sectionDelivery}>
+        <div className="grid grid-cols-2 gap-2">
+          <TextField
+            label={t.language}
+            value={item.language}
+            placeholder="lt, en, de…"
+            onChange={(language) => set({ language })}
+          />
+          <TextField
+            label={t.dialogueTone}
+            value={item.tone}
+            placeholder={t.dialogueTonePlaceholder}
+            onChange={(tone) => set({ tone })}
+          />
+        </div>
+        <SwitchField
+          id={`voiceover-${item.id}`}
+          label={t.dialogueVoiceover}
+          hint={
+            voiceOnlySpeaker
+              ? t.dialogueVoiceoverVoiceOnlyHint
+              : t.dialogueVoiceoverHint
+          }
+          checked={voiceOnlySpeaker || (item.voiceover ?? false)}
+          disabled={voiceOnlySpeaker}
+          onChange={(voiceover) => set({ voiceover })}
+        />
+      </InspectorSection>
       <TimingFields
         track="dialogueLines"
         sceneId={sceneId}
         item={item}
         editFilm={editFilm}
-      />
-      {tooLong && (
-        <div className="flex flex-col gap-2 rounded-md border border-destructive p-2 text-xs">
-          <p>
-            {withParams(t.dialogueTooLong, { seconds: MAX_DIALOGUE_SECONDS })}
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            className="self-start"
-            onClick={() =>
-              editFilm((current) => splitDialogueLine(current, sceneId, item))
-            }
-          >
-            <ScissorsIcon /> {t.dialogueSplit}
-          </Button>
-        </div>
-      )}
+      >
+        {tooLong && (
+          <Alert variant="warning">
+            <TriangleAlertIcon />
+            <AlertDescription className="gap-2">
+              {withParams(t.dialogueTooLong, {
+                seconds: MAX_DIALOGUE_SECONDS,
+              })}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  itemActions.split({
+                    track: "dialogueLines",
+                    sceneId,
+                    itemId: item.id,
+                  })
+                }
+              >
+                <ScissorsIcon /> {t.dialogueSplit}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </TimingFields>
     </Panel>
   );
 }
@@ -627,6 +692,7 @@ function SoundInspector({
       updateTrackItem(current, sceneId, "sounds", item.id, change),
     );
   const setDescription = (description: string) => set({ description });
+  const isMusic = item.kind === "music";
   const kinds: { value: SoundKind; label: string }[] = [
     { value: "ambient", label: t.soundKindAmbient },
     { value: "music", label: t.soundKindMusic },
@@ -648,12 +714,20 @@ function SoundInspector({
         label={t.soundDescription}
         value={item.description}
         onChange={setDescription}
+        hint={isMusic ? t.soundMusicHint : t.soundAmbientHint}
         action={
-          <AssistButton
-            kind={item.kind === "music" ? "music" : "sound"}
-            text={item.description}
-            onResult={setDescription}
-          />
+          <>
+            <PhraseSuggestions
+              groups={isMusic ? MUSIC_PHRASES : SOUND_PHRASES}
+              text={item.description}
+              onChange={setDescription}
+            />
+            <AssistButton
+              kind={isMusic ? "music" : "sound"}
+              text={item.description}
+              onResult={setDescription}
+            />
+          </>
         }
       />
       <TimingFields
@@ -742,35 +816,44 @@ function FilmMusicInspector({
       title={t.filmMusic}
       actions={<ItemActions item={{ track: "filmMusic", itemId }} />}
     >
-      <p className="text-xs text-muted-foreground">{t.filmMusicHint}</p>
       <TextAreaField
         label={t.filmMusicDescription}
         value={item.description}
         onChange={setDescription}
+        hint={t.filmMusicHint}
         action={
-          <AssistButton
-            kind="music"
-            text={item.description}
-            onResult={setDescription}
-          />
+          <>
+            <PhraseSuggestions
+              groups={MUSIC_PHRASES}
+              text={item.description}
+              onChange={setDescription}
+            />
+            <AssistButton
+              kind="music"
+              text={item.description}
+              onResult={setDescription}
+            />
+          </>
         }
       />
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          label={t.start}
-          value={item.startSec}
-          onChange={(startSec) =>
-            editFilm((current) => moveFilmMusic(current, itemId, startSec))
-          }
-        />
-        <NumberField
-          label={t.end}
-          value={item.endSec}
-          onChange={(endSec) =>
-            editFilm((current) => resizeFilmMusic(current, itemId, endSec))
-          }
-        />
-      </div>
+      <InspectorSection title={t.sectionTiming}>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField
+            label={t.start}
+            value={item.startSec}
+            onChange={(startSec) =>
+              editFilm((current) => moveFilmMusic(current, itemId, startSec))
+            }
+          />
+          <NumberField
+            label={t.end}
+            value={item.endSec}
+            onChange={(endSec) =>
+              editFilm((current) => resizeFilmMusic(current, itemId, endSec))
+            }
+          />
+        </div>
+      </InspectorSection>
     </Panel>
   );
 }
@@ -877,7 +960,8 @@ function SelectedPanel({
   }
 }
 
-export function Inspector() {
+/** Settings of the selected Film part; `width` comes from the splitter at its left. */
+export function Inspector({ width }: { width: number }) {
   const film = useAppStore((state) => state.film);
   const selection = useAppStore((state) => state.selection);
   const select = useAppStore((state) => state.select);
@@ -886,7 +970,10 @@ export function Inspector() {
     return null;
   }
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l p-4">
+    <aside
+      className="flex max-w-[60vw] shrink-0 flex-col gap-4 overflow-y-auto p-4"
+      style={{ width }}
+    >
       {selection.kind !== "film" && (
         <Button
           variant="link"

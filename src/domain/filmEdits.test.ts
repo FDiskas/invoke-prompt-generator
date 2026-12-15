@@ -10,7 +10,6 @@ import {
   resizeTrackItem,
   setDialogueSpeaker,
   setDialogueText,
-  splitDialogueLine,
 } from "./filmEdits";
 import {
   dialogueLine,
@@ -43,20 +42,6 @@ describe("film edits", () => {
   test("moving the last Scene right changes nothing", () => {
     const film = filmWithScenes([1, 2]);
     expect(moveScene(film, film.scenes[1]?.id ?? "", 1)).toBe(film);
-  });
-
-  test("splitting a Dialogue Line keeps all its words", () => {
-    const { film, line, sceneId } = filmWithLine();
-    const lines =
-      splitDialogueLine(film, sceneId, line).scenes[0]?.dialogueLines ?? [];
-    expect(lines.map((item) => item.text).join(" ")).toBe("one two three four");
-  });
-
-  test("the two halves of a split line touch without overlap", () => {
-    const { film, line, sceneId } = filmWithLine();
-    const [first, second] =
-      splitDialogueLine(film, sceneId, line).scenes[0]?.dialogueLines ?? [];
-    expect(first?.endSec).toBe(second?.startSec);
   });
 
   test("new dialogue text sets the line length from the word count", () => {

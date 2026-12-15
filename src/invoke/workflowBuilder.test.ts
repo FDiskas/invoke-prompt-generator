@@ -373,6 +373,27 @@ describe("buildFilmWorkflow", () => {
     expect(nodesOfType(workflow, "minimax_h3_lora_loader")).toHaveLength(1);
   });
 
+  test("a voice-only Character brings no LoRA", () => {
+    const base = withCharacter(
+      { ...filmWithScenes([5]), useTurboLora: false },
+      "Narrator",
+    );
+    const narrator = base.characters[0];
+    const film = updateScene(
+      {
+        ...base,
+        characters: base.characters.map((character) => ({
+          ...character,
+          offScreen: true,
+          loras: [{ ...createLora("voice"), invokeModel: LORA_MODEL }],
+        })),
+      },
+      0,
+      { characterIds: [narrator?.id ?? ""] },
+    );
+    expect(nodesOfType(build(film), "minimax_h3_lora_loader")).toHaveLength(0);
+  });
+
   test("a Character LoRA that the Film already has is applied once", () => {
     const base = withCharacter(
       {

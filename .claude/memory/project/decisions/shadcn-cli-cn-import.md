@@ -12,4 +12,5 @@ After `bunx shadcn add <component>`, check new files in `src/components/ui/` for
 The CLI added an unrelated `cn` npm package once. The wrong import builds but gives a different function.
 
 ### How to apply
+- The CLI also adds `cn` to package.json and writes files without semicolons: `bun remove cn`, then run prettier on the new file.
 - The CLI asks "overwrite button.tsx?" and stops a non-interactive run; pipe `printf 'n\n' |` into it.

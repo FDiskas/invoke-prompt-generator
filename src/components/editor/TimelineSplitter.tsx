@@ -1,32 +1,19 @@
-import { type RefObject, useState } from "react";
+import type { RefObject } from "react";
 import { translate as t } from "@/i18n/translate";
 import { startPointerResize } from "./pointerResize";
+import { useStoredSize } from "./useStoredSize";
 
 const STORAGE_KEY = "editor.timelineHeight";
 const MIN_TIMELINE_PX = 120;
 const MIN_PANEL_PX = 120;
 const KEYBOARD_STEP_PX = 24;
 
-function storedHeight(): number | undefined {
-  const value = Number(localStorage.getItem(STORAGE_KEY));
-  return value > 0 ? value : undefined;
-}
-
 /**
  * Height of the Timeline above the Segments panel. Undefined fits the Timeline to its content;
  * a height the user sets is kept between visits.
  */
 export function useTimelineHeight() {
-  const [height, setHeight] = useState(storedHeight);
-  const change = (next: number | undefined) => {
-    setHeight(next);
-    if (next === undefined) {
-      localStorage.removeItem(STORAGE_KEY);
-    } else {
-      localStorage.setItem(STORAGE_KEY, String(Math.round(next)));
-    }
-  };
-  return [height, change] as const;
+  return useStoredSize(STORAGE_KEY);
 }
 
 interface TimelineSplitterProps {

@@ -1,6 +1,5 @@
 import { mentionedNames, renameMentions } from "./characterMentions";
-import { estimateDialogueSeconds, splitTextInHalf } from "./dialogue";
-import { newId } from "./factories";
+import { estimateDialogueSeconds } from "./dialogue";
 import {
   MIN_ITEM_SECONDS,
   maxEndSec,
@@ -108,6 +107,11 @@ export function moveSceneTo(
 export const MIN_SCENE_SECONDS = 1;
 const HUNDREDTHS = 100;
 
+/** Rounds seconds to 0.01 s, so sums and halves do not keep floating-point noise. */
+export function roundToHundredths(seconds: number): number {
+  return Math.round(seconds * HUNDREDTHS) / HUNDREDTHS;
+}
+
 /**
  * Keeps the Film in step with its Scenes: the Film lasts as long as its Scenes, every Timeline item
  * ends inside its Scene, and Film music ends inside the Film. An item that would start too close
@@ -120,7 +124,7 @@ export function fitFilmToScenes(film: Film): Film {
   }
   return {
     ...film,
-    durationSec: Math.round(total * HUNDREDTHS) / HUNDREDTHS,
+    durationSec: roundToHundredths(total),
     scenes: film.scenes.map(fitItemsToScene),
     ...(film.music ? { music: endingBy(film.music, total) } : {}),
   };
@@ -301,29 +305,6 @@ export function setDialogueSpeaker(
     { speakerId, addresseeId },
   );
   return addCharacterToScene(withLine, line.sceneId, speakerId);
-}
-
-/** Splits a Dialogue Line into two lines that follow each other. */
-export function splitDialogueLine(
-  film: Film,
-  sceneId: string,
-  line: DialogueLine,
-): Film {
-  const [firstText, secondText] = splitTextInHalf(line.text);
-  const middle = line.startSec + (line.endSec - line.startSec) / 2;
-  const first: DialogueLine = { ...line, text: firstText, endSec: middle };
-  const second: DialogueLine = {
-    ...line,
-    id: newId(),
-    text: secondText,
-    startSec: middle,
-  };
-  return mapScene(film, sceneId, (scene) => ({
-    ...scene,
-    dialogueLines: scene.dialogueLines.flatMap((candidate) =>
-      candidate.id === line.id ? [first, second] : [candidate],
-    ),
-  }));
 }
 
 export function addCharacter(film: Film, character: Character): Film {
