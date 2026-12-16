@@ -9,11 +9,11 @@ const SERVICE_WORKER_FROM_APP = "../sw.js";
 
 /**
  * Keeps the editor on the latest deployment: in the catalog it reloads at once; in the editor it asks first,
- * then closes the open Film (which saves it, or asks about unsaved edits) and reloads in the catalog.
+ * then saves the open Film and reloads the same page. The "#/film/<id>" hash stays, so the Film opens again.
  */
 export function useAppUpdate(): void {
   const view = useAppStore((state) => state.view);
-  const requestCloseFilm = useAppStore((state) => state.requestCloseFilm);
+  const saveNow = useAppStore((state) => state.saveNow);
   const [newVersion, setNewVersion] = useState(false);
 
   useEffect(() => {
@@ -35,11 +35,11 @@ export function useAppUpdate(): void {
       duration: Number.POSITIVE_INFINITY,
       action: {
         label: t.appUpdateReload,
-        onClick: () => void requestCloseFilm(),
+        onClick: () => void saveNow().then(() => window.location.reload()),
       },
     });
     return () => {
       toast.dismiss(toastId);
     };
-  }, [newVersion, view, requestCloseFilm]);
+  }, [newVersion, view, saveNow]);
 }
