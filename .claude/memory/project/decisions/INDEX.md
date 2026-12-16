@@ -5,7 +5,7 @@
 - [secret-field-masking](secret-field-masking.md) — API key fields: SecretField, text input masked by CSS, never type=password (password managers). tags: api key, autofill, password
 - [film-style](film-style.md) — Film Style opens Shot 1 of every Segment Prompt; Scene may override or turn off. tags: style, prompt, preset
 - [h3-prompt-format](h3-prompt-format.md) — Segment Prompts in official H3 format (T2VA/I2VA, Ref2VA labels, shots, speaker IDs); Scene description as backbone. tags: h3, prompt, ref2va, scene-description
-- [h3-assistant-rules](h3-assistant-rules.md) — Prompt Assistant system prompts: per-kind expand rules (music/voice), H3 rules in task, refusals, text only. tags: assistant, system prompt, music, refusal
+- [h3-assistant-rules](h3-assistant-rules.md) — Prompt Assistant system prompts: per-kind expand rules (music/voice), H3 rules in task, refusals, text only, NSFW switch. tags: assistant, system prompt, music, refusal, nsfw
 - [assistant-model-suitability](assistant-model-suitability.md) — AI model picker: Combobox groups, disabled unusable models, Gemini token limits, OpenAI shutdown_date. tags: assistant, model, combobox
 - [h3-shot-rules](h3-shot-rules.md) — H3 shots: cut subject, Shot 1 order, lines across cuts, short sounds in shots. tags: h3, shot, scenetrans, sound
 - [landing-prerender](landing-prerender.md) — / landing prerendered + hydrated, editor at /app/, shared SEO/llms.txt text, SITE_URL. tags: landing, seo, prerender, llms

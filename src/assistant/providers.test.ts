@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import {
+  type CompletionRequest,
   GeminiClient,
   isGeminiTextModel,
   isOpenAiTextModel,
   OpenAiClient,
-  ProviderApiError,
+  type ProviderApiError,
 } from "./providers";
 
 const realFetch = globalThis.fetch;
-const REQUEST = { system: "s", user: "u", expectJson: false };
+const REQUEST: CompletionRequest = {
+  system: "s",
+  user: "u",
+  expectJson: false,
+  contentMode: "safe",
+};
 
 function answerWith(body: unknown) {
   const fetchMock = mock(async (_url: string, _init?: RequestInit) =>
@@ -133,6 +139,25 @@ describe("GeminiClient", () => {
     await new GeminiClient("k").complete("gemini-2.5-pro", REQUEST);
     expect(sentBody(fetchMock)).toMatchObject({
       generationConfig: { responseModalities: ["TEXT"] },
+    });
+  });
+
+  test("keeps Gemini safety filters when NSFW is off", async () => {
+    const fetchMock = answerWith(GEMINI_TEXT_ANSWER);
+    await new GeminiClient("k").complete("gemini-2.5-pro", REQUEST);
+    expect(sentBody(fetchMock)).not.toHaveProperty("safetySettings");
+  });
+
+  test("turns off the sexual content filter when NSFW is on", async () => {
+    const fetchMock = answerWith(GEMINI_TEXT_ANSWER);
+    await new GeminiClient("k").complete("gemini-2.5-pro", {
+      ...REQUEST,
+      contentMode: "nsfw",
+    });
+    expect(sentBody(fetchMock)).toMatchObject({
+      safetySettings: expect.arrayContaining([
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+      ]),
     });
   });
 

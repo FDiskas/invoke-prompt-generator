@@ -21,6 +21,8 @@ export interface AppSettings {
   openaiModel: string;
   geminiKey: string;
   geminiModel: string;
+  /** Let the Prompt Assistant keep explicit adult content instead of softening it. */
+  nsfw: boolean;
   invokeUrl: string;
   invokeToken: string;
   /** Keys of the Invoke models to put in exported workflows; "" lets the app choose. */
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openaiModel: "",
   geminiKey: "",
   geminiModel: "",
+  nsfw: false,
   invokeUrl: DEFAULT_INVOKE_URL,
   invokeToken: "",
   invokeMainModelKey: "",

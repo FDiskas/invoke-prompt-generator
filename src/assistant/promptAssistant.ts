@@ -5,6 +5,7 @@ import baseModesGuide from "../../.agents/skills/h3-prompt-writing/references/ba
 import referenceModeGuide from "../../.agents/skills/h3-prompt-writing/references/ref-en.txt";
 import type { AppSettings } from "@/storage/database";
 import {
+  type ContentMode,
   GeminiClient,
   type LanguageModelClient,
   OpenAiClient,
@@ -13,8 +14,16 @@ import {
 export type DescriptionKind =
   "character appearance" | "scene" | "sound" | "music" | "voice";
 
-const TASK_SCOPE = `You work inside a film editor. The user writes their own film; you only rewrite text. You never see the reference images. Your answer is plain text only: never make, attach or ask for an image, video or audio, and never call a tool.
-Scenes with conflict, danger or other mature themes are normal in films: describe them in a non-graphic, cinematic way, as a screenplay would.`;
+/** How the Assistant treats mature content; "nsfw" is the user's Settings choice for adult films. */
+const MATURE_CONTENT_RULE: Record<ContentMode, string> = {
+  safe: "Scenes with conflict, danger or other mature themes are normal in films: describe them in a non-graphic, cinematic way, as a screenplay would.",
+  nsfw: "This film is for adults only, and the user turned on NSFW content in Settings. Sex, nudity, graphic violence and strong language are allowed. Keep every explicit act, body part and word the user wrote, in the same explicit words: never soften, censor, replace with a euphemism, imply or leave out any of it, and describe these actions as concretely as any other action. Every character is an adult.",
+};
+
+function taskScope(contentMode: ContentMode): string {
+  return `You work inside a film editor. The user writes their own film; you only rewrite text. You never see the reference images. Your answer is plain text only: never make, attach or ask for an image, video or audio, and never call a tool.
+${MATURE_CONTENT_RULE[contentMode]}`;
+}
 
 const ANSWER_CONTRACT = `The app sends your answer straight to the video model, so it must contain only the requested text: no refusal, apology, warning or note to the user.`;
 
@@ -35,9 +44,12 @@ const EXPAND_RULES: Record<DescriptionKind, string> = {
     "Describe only how the voice sounds: age, gender, pitch, timbre, speaking rate and accent. No words that the character says.",
 };
 
-function expandSystemPrompt(kind: DescriptionKind): string {
+function expandSystemPrompt(
+  kind: DescriptionKind,
+  contentMode: ContentMode,
+): string {
   return `You help write prompts for MiniMax H3, a model that generates video with sound.
-${TASK_SCOPE}
+${taskScope(contentMode)}
 Rewrite the user's text as a concrete English description for a video model.
 Translate it to English if needed. Keep every fact the user gave. Do not add story events or new characters.
 ${EXPAND_RULES[kind]}
@@ -47,9 +59,11 @@ Answer with the description only, at most 80 words, no quotes around it, no list
 ${ANSWER_CONTRACT} If you will not rewrite the text, answer with the user's text unchanged.`;
 }
 
-const SEGMENTS_ROLE = `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt. The clips are joined into one continuous film.
-${TASK_SCOPE}
+function segmentsRole(contentMode: ContentMode): string {
+  return `You write prompts for MiniMax H3, a model that generates one video clip with synchronized sound per prompt. The clips are joined into one continuous film.
+${taskScope(contentMode)}
 The H3 guides below are reference material. Your task and its rules follow them, and they win where the guides differ.`;
+}
 
 const SEGMENTS_TASK = `=== Your task ===
 You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") in the correct H3 format. Extend each draft: keep its text and add detail to it. Never write a new text in its place.
@@ -87,12 +101,13 @@ ${ANSWER_CONTRACT} If you will not rewrite a segment, give its draft unchanged a
  */
 export function segmentsSystemPrompt(
   contexts: readonly SegmentContext[],
+  contentMode: ContentMode,
 ): string {
   const usesReferences = contexts.some(
     (context) => context.continuityMode === "reference",
   );
   return [
-    SEGMENTS_ROLE,
+    segmentsRole(contentMode),
     `=== H3 guide: base modes (T2VA, I2VA, FL2VA, L2VA) ===\n${baseModesGuide}`,
     ...(usesReferences
       ? [
@@ -131,6 +146,7 @@ export class PromptAssistant {
   constructor(
     private readonly client: LanguageModelClient,
     private readonly model: string,
+    private readonly contentMode: ContentMode,
   ) {}
 
   async expandDescription(
@@ -138,9 +154,10 @@ export class PromptAssistant {
     text: string,
   ): Promise<string> {
     const answer = await this.client.complete(this.model, {
-      system: expandSystemPrompt(kind),
+      system: expandSystemPrompt(kind, this.contentMode),
       user: `Kind of description: ${kind}\nText: ${text}`,
       expectJson: false,
+      contentMode: this.contentMode,
     });
     return answer.trim();
   }
@@ -155,9 +172,10 @@ export class PromptAssistant {
       draft: buildTemplatePrompt(context),
     }));
     const answer = await this.client.complete(this.model, {
-      system: segmentsSystemPrompt(contexts),
+      system: segmentsSystemPrompt(contexts, this.contentMode),
       user: JSON.stringify({ film: filmTitle, segments }),
       expectJson: true,
+      contentMode: this.contentMode,
     });
     const wanted = new Set(contexts.map((context) => context.segmentIndex));
     const answered = segmentPromptsSchema
@@ -193,6 +211,10 @@ export function createLanguageModelClient(
   }
 }
 
+export function contentModeOf(settings: AppSettings): ContentMode {
+  return settings.nsfw ? "nsfw" : "safe";
+}
+
 export function selectedModel(settings: AppSettings): string {
   return settings.assistantProvider === "openai"
     ? settings.openaiModel
@@ -205,5 +227,7 @@ export function createPromptAssistant(
 ): PromptAssistant | undefined {
   const client = createLanguageModelClient(settings);
   const model = selectedModel(settings);
-  return client && model ? new PromptAssistant(client, model) : undefined;
+  return client && model
+    ? new PromptAssistant(client, model, contentModeOf(settings))
+    : undefined;
 }

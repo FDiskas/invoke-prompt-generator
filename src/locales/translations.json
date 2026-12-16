@@ -587,6 +587,12 @@
   "settingsOpenAiModel": {
     "en": "OpenAI model"
   },
+  "settingsNsfw": {
+    "en": "NSFW content"
+  },
+  "settingsNsfwHint": {
+    "en": "On: the AI keeps explicit adult scenes and words as you wrote them, and Gemini safety filters are off. Off: the AI writes mature scenes in a non-graphic way. OpenAI keeps its own rules and can still soften or refuse."
+  },
   "settingsProvider": {
     "en": "Provider"
   },

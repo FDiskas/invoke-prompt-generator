@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { ErrorAlert } from "@/components/feedback/ErrorAlert";
 import { CircleCheckIcon } from "lucide-react";
-import { ChoiceField, SecretField, TextField } from "@/components/form/fields";
+import {
+  ChoiceField,
+  SecretField,
+  SwitchField,
+  TextField,
+} from "@/components/form/fields";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -150,7 +155,16 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
               }
             />
             {settings.assistantProvider !== "none" && (
-              <ProviderFields provider={settings.assistantProvider} />
+              <>
+                <ProviderFields provider={settings.assistantProvider} />
+                <SwitchField
+                  id="assistant-nsfw"
+                  label={t.settingsNsfw}
+                  hint={t.settingsNsfwHint}
+                  checked={settings.nsfw}
+                  onChange={(nsfw) => void updateSettings({ nsfw })}
+                />
+              </>
             )}
           </TabsContent>
           <TabsContent value="invoke" className="flex flex-col gap-3 pt-2">

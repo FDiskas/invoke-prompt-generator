@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { type ModelInfo, openAiBaseModel } from "./modelSuitability";
 
+/** "nsfw": the user turned on NSFW content in Settings, so the provider must not filter adult text. */
+export type ContentMode = "safe" | "nsfw";
+
 export interface CompletionRequest {
   system: string;
   user: string;
   expectJson: boolean;
+  contentMode: ContentMode;
 }
 
 export interface LanguageModelClient {
@@ -167,6 +171,25 @@ const geminiContentSchema = z.object({
     .min(1),
 });
 
+/** The Gemini filters a request may turn off; other harms stay blocked by Gemini itself. */
+const GEMINI_ADJUSTABLE_HARMS = [
+  "HARM_CATEGORY_HARASSMENT",
+  "HARM_CATEGORY_HATE_SPEECH",
+  "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+  "HARM_CATEGORY_DANGEROUS_CONTENT",
+] as const;
+
+function geminiSafetySettings(contentMode: ContentMode) {
+  return contentMode === "nsfw"
+    ? {
+        safetySettings: GEMINI_ADJUSTABLE_HARMS.map((category) => ({
+          category,
+          threshold: "BLOCK_NONE",
+        })),
+      }
+    : {};
+}
+
 export class GeminiClient implements LanguageModelClient {
   constructor(private readonly apiKey: string) {}
 
@@ -204,6 +227,7 @@ export class GeminiClient implements LanguageModelClient {
               ? { responseMimeType: "application/json" }
               : {}),
           },
+          ...geminiSafetySettings(request.contentMode),
         }),
       },
     );

@@ -3,6 +3,7 @@ import { resolveSegments } from "@/domain/segmentPrompts";
 import { filmWithScenes } from "@/domain/testFilm";
 import { DEFAULT_SETTINGS } from "@/storage/database";
 import {
+  contentModeOf,
   createPromptAssistant,
   type DescriptionKind,
   PromptAssistant,
@@ -30,19 +31,19 @@ const contexts = resolveSegments(filmWithScenes([20])).map(
 
 describe("segmentsSystemPrompt", () => {
   test("asks for the draft instead of a refusal", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "If you will not rewrite a segment, give its draft unchanged as its prompt.",
     );
   });
 
   test("carries the H3 base guide", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "integrated_multimodal_description",
     );
   });
 
   test("keeps each Segment to its own share of the Scene description", () => {
-    const prompt = segmentsSystemPrompt(contexts);
+    const prompt = segmentsSystemPrompt(contexts, "safe");
     expect(prompt).toContain(
       "never pull in sentences from other parts of the scene",
     );
@@ -50,44 +51,44 @@ describe("segmentsSystemPrompt", () => {
   });
 
   test("extends the draft instead of replacing it", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "Never write a new text in its place.",
     );
   });
 
   test("keeps the Scene description sentences word for word", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "Never paraphrase, summarize, shorten, merge or replace these sentences",
     );
   });
 
   test("puts the task after the H3 guides", () => {
-    const prompt = segmentsSystemPrompt(contexts);
+    const prompt = segmentsSystemPrompt(contexts, "safe");
     expect(prompt.indexOf("=== Your task ===")).toBeGreaterThan(
       prompt.indexOf("=== H3 guide: base modes"),
     );
   });
 
   test("forbids new shots and cuts", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "No new [Shot N] and no new cut",
     );
   });
 
   test("asks for music by instruments and tempo, not mood", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "non_diegetic_music: describe the instruments, tempo, rhythm and changes in volume, never a mood or a feeling.",
     );
   });
 
   test("keeps screen text untranslated in quotation marks", () => {
-    expect(segmentsSystemPrompt(contexts)).toContain(
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
       "in double quotation marks, word for word and untranslated",
     );
   });
 
   test("leaves out the Ref2VA guide in frame-chain mode", () => {
-    expect(segmentsSystemPrompt(contexts)).not.toContain("retention_analysis");
+    expect(segmentsSystemPrompt(contexts, "safe")).not.toContain("retention_analysis");
   });
 
   test("adds the Ref2VA guide in reference mode", () => {
@@ -95,15 +96,67 @@ describe("segmentsSystemPrompt", () => {
       ...context,
       continuityMode: "reference" as const,
     }));
-    expect(segmentsSystemPrompt(referenceContexts)).toContain(
+    expect(segmentsSystemPrompt(referenceContexts, "safe")).toContain(
       "retention_analysis",
     );
   });
 });
 
+describe("NSFW content", () => {
+  test("off asks for mature scenes in a non-graphic way", () => {
+    expect(segmentsSystemPrompt(contexts, "safe")).toContain(
+      "in a non-graphic, cinematic way",
+    );
+  });
+
+  test("on keeps the user's explicit words", () => {
+    expect(segmentsSystemPrompt(contexts, "nsfw")).toContain(
+      "never soften, censor, replace with a euphemism, imply or leave out any of it",
+    );
+  });
+
+  test("on drops the non-graphic rule", () => {
+    expect(segmentsSystemPrompt(contexts, "nsfw")).not.toContain(
+      "non-graphic",
+    );
+  });
+
+  test("on keeps every character an adult", () => {
+    expect(segmentsSystemPrompt(contexts, "nsfw")).toContain(
+      "Every character is an adult.",
+    );
+  });
+
+  test("on also applies to description expansion", async () => {
+    const client = fakeClient("A description");
+    await new PromptAssistant(client, "m", "nsfw").expandDescription(
+      "scene",
+      "text",
+    );
+    expect(client.requests[0]?.system).toContain("Every character is an adult.");
+  });
+
+  test("goes to the provider with each request", async () => {
+    const client = fakeClient('{"prompts":[]}');
+    await new PromptAssistant(client, "m", "nsfw").writeSegmentPrompts(
+      "Film",
+      contexts,
+    );
+    expect(client.requests[0]?.contentMode).toBe("nsfw");
+  });
+
+  test("is off by default", () => {
+    expect(contentModeOf(DEFAULT_SETTINGS)).toBe("safe");
+  });
+
+  test("follows the Settings switch", () => {
+    expect(contentModeOf({ ...DEFAULT_SETTINGS, nsfw: true })).toBe("nsfw");
+  });
+});
+
 async function expandSystemFor(kind: DescriptionKind): Promise<string> {
   const client = fakeClient("A description");
-  await new PromptAssistant(client, "m").expandDescription(kind, "text");
+  await new PromptAssistant(client, "m", "safe").expandDescription(kind, "text");
   return client.requests[0]?.system ?? "";
 }
 
@@ -131,7 +184,7 @@ describe("expandDescription", () => {
   test("answers with the trimmed description", async () => {
     const answer = await new PromptAssistant(
       fakeClient("  Rain on glass.  "),
-      "m",
+      "m", "safe",
     ).expandDescription("sound", "rain");
     expect(answer).toBe("Rain on glass.");
   });
@@ -146,14 +199,14 @@ const REFUSAL = "I can’t create a photorealistic video prompt for this scene."
 function writeFrom(prompts: { segmentIndex: number; prompt: string }[]) {
   return new PromptAssistant(
     fakeClient(JSON.stringify({ prompts })),
-    "m",
+    "m", "safe",
   ).writeSegmentPrompts("Film", contexts);
 }
 
 describe("PromptAssistant", () => {
   test("sends each Segment with its H3 draft", async () => {
     const client = fakeClient('{"prompts":[]}');
-    await new PromptAssistant(client, "m").writeSegmentPrompts(
+    await new PromptAssistant(client, "m", "safe").writeSegmentPrompts(
       "Film",
       contexts,
     );
@@ -177,7 +230,7 @@ describe("PromptAssistant", () => {
     })}\n\`\`\``;
     const { written } = await new PromptAssistant(
       fakeClient(answer),
-      "m",
+      "m", "safe",
     ).writeSegmentPrompts("Film", contexts);
     expect(written).toHaveLength(1);
   });
@@ -206,7 +259,7 @@ describe("PromptAssistant", () => {
   });
 
   test("rejects an answer that is not the expected JSON", async () => {
-    const assistant = new PromptAssistant(fakeClient("no json"), "m");
+    const assistant = new PromptAssistant(fakeClient("no json"), "m", "safe");
     await expect(
       assistant.writeSegmentPrompts("Film", contexts),
     ).rejects.toThrow();
@@ -214,7 +267,7 @@ describe("PromptAssistant", () => {
 
   test("asks for JSON when writing Segment Prompts", async () => {
     const client = fakeClient(JSON.stringify({ prompts: [] }));
-    await new PromptAssistant(client, "m").writeSegmentPrompts(
+    await new PromptAssistant(client, "m", "safe").writeSegmentPrompts(
       "Film",
       contexts,
     );
