@@ -11,6 +11,9 @@ import {
 } from "./phrases";
 import { type PlannedShot, planShots } from "./shotPlan";
 
+/** Events this close to the start of their clip or shot need no "At MM:SS" time. */
+const UNTIMED_START_SEC = 0.5;
+
 type Character = SegmentContext["characters"][number];
 type DialogueLine = SegmentContext["dialogueLines"][number];
 type Sound = SegmentContext["sounds"][number];
@@ -70,7 +73,7 @@ function describeLine(
       ? ` in ${tonePhrase(line.tone)}`
       : "";
   const words = `<d>[${line.language}] ${line.text.trim()}</d>`;
-  const at = line.fromSec > 0.5 ? `At ${timestamp(line.fromSec)}, ` : "";
+  const at = line.fromSec > UNTIMED_START_SEC ? `At ${timestamp(line.fromSec)}, ` : "";
   if (line.voiceover) {
     const closedLips = character?.offScreen
       ? "everyone on screen keeps their lips completely closed"
@@ -106,7 +109,7 @@ function describeSoundEvent(sound: Sound): string {
   if (!heard) {
     return "";
   }
-  const at = sound.fromSec > 0.5 ? `At ${timestamp(sound.fromSec)}, ` : "";
+  const at = sound.fromSec > UNTIMED_START_SEC ? `At ${timestamp(sound.fromSec)}, ` : "";
   return `${at}a sound is heard: ${heard}.`.replace(/^a/, "A");
 }
 
@@ -118,13 +121,13 @@ interface TimedSentence {
 
 function describeMotions(shot: PlannedShot): TimedSentence[] {
   return shot.cameraMoves.map((move, index) => {
-    const subject = index === 0 ? "The camera" : "Then the camera";
     const motion = cameraMotion(move);
-    const text =
-      move.fromSec > shot.startSec + 0.5
-        ? `At ${timestamp(move.fromSec)}, ${subject.charAt(0).toLowerCase()}${subject.slice(1)} ${motion}.`
-        : `${subject} ${motion}.`;
-    return { fromSec: move.fromSec, text };
+    if (move.fromSec > shot.startSec + UNTIMED_START_SEC) {
+      const text = `At ${timestamp(move.fromSec)}, the camera ${motion}.`;
+      return { fromSec: move.fromSec, text };
+    }
+    const subject = index === 0 ? "The camera" : "Then the camera";
+    return { fromSec: move.fromSec, text: `${subject} ${motion}.` };
   });
 }
 

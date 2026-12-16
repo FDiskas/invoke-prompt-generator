@@ -8,6 +8,8 @@
     "start": "NODE_ENV=production bun src/index.ts",
     "build": "bun run build.ts",
     "typecheck": "bun check",
+    "lint": "biome lint",
+    "lint:fix": "biome lint --write",
     "verify": "bun check && bun test"
   },
   "dependencies": {
@@ -32,9 +34,10 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/bun": "latest",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@types/bun": "latest",
     "tailwindcss": "^4.1.11"
   },
   "peerDependencies": {

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createExampleFilm } from "@/domain/exampleFilm";
+import { createExample, type ExampleId } from "@/domain/examples/examples";
 import { createFilm, newId } from "@/domain/factories";
 import { fitFilmToScenes } from "@/domain/filmEdits";
 import type { Film } from "@/domain/schema";
@@ -69,7 +69,8 @@ interface AppState {
   loadApp(): Promise<void>;
   refreshCatalog(): Promise<void>;
   createFilm(title: string): Promise<void>;
-  createExampleFilm(): Promise<void>;
+  /** Saves a new copy of an example Film and opens it. */
+  createExampleFilm(exampleId: ExampleId): Promise<void>;
   openFilm(filmId: string): Promise<void>;
   /** Closes the Film. With autosave it saves first; with manual save unsaved edits are lost. */
   closeFilm(): Promise<void>;
@@ -189,8 +190,8 @@ export const useAppStore = create<AppState>()((set, get) => ({
     set(openedFilm(film));
   },
 
-  async createExampleFilm() {
-    const film = createExampleFilm();
+  async createExampleFilm(exampleId) {
+    const film = createExample(exampleId);
     await saveFilm(film);
     set(openedFilm(film));
   },

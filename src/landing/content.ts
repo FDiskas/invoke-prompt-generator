@@ -29,6 +29,7 @@ export const DEFAULT_INVOKE_URL = "http://localhost:9090";
 export const ORIGIN_PLACEHOLDER = "https://your-film-scene-builder.example";
 
 export const SECTION_IDS = {
+  demo: "demo",
   howItWorks: "how-it-works",
   modes: "continuity-modes",
   invoke: "invoke-setup",

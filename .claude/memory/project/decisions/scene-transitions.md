@@ -17,6 +17,7 @@ updated: 2026-12-15
 - `video_concat` (v7.0.0, 1.3.0) applies one `transition` + `transition_frames` to every join. Crossfade consumes frames from both clips (total = sum − frames per join); fade_through_black and cut keep the sum. Values: `cut | crossfade | fade_through_black`, frames 0–240.
 
 ### How to apply
+- A Scene in a new place (e.g. a product studio after a street) needs a `cut` (or its own start image): crossfade and fade through black start it I2VA from the previous last frame, so H3 keeps the old place.
 - Each clip must hold the transition's head and tail frames, or Invoke raises; very short Scenes with long fades are not validated yet.
 
 Related: [[segment-prompt-identity]], [[invoke-v7-video-nodes]]

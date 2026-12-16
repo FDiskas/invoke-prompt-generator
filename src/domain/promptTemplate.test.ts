@@ -275,6 +275,15 @@ describe("H3 base prompt", () => {
     );
   });
 
+  test("a later camera move in the same shot is written with its time", () => {
+    const prompt = buildTemplatePrompt(
+      segmentContext({
+        cameraMoves: [cameraMove(0), cameraMove(5, { movement: "push in" })],
+      }),
+    );
+    expect(prompt).toContain("At 00:05.000, the camera pushes in");
+  });
+
   test("the voice is named at the first line of a speaker only", () => {
     const prompt = buildTemplatePrompt(
       segmentContext({

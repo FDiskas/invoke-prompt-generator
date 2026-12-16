@@ -11,10 +11,15 @@ import {
   withoutRepeatedLoras,
 } from "./loraChain";
 
+/**
+ * Invoke's H3 sizes, from fewest to most pixels (16:9): "768 lowres" has a 768 px long edge
+ * (~768x432), the drafts a 480 or 544 px short edge, and "768 highres" is H3's native 768 px
+ * short edge (~1344x768).
+ */
 const TARGET_RESOLUTION: Record<QualityLevel, string> = {
-  low: "480p",
-  medium: "544p",
-  high: "768 lowres",
+  low: "768 lowres",
+  medium: "480p",
+  high: "544p",
   ultra: "768 highres",
 };
 

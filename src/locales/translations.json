@@ -366,16 +366,16 @@
     "en": "Quality"
   },
   "qualityHigh": {
-    "en": "High (768 lowres)"
+    "en": "High (544p draft)"
   },
   "qualityLow": {
-    "en": "Low (480p)"
+    "en": "Low (768 px long edge, fastest)"
   },
   "qualityMedium": {
-    "en": "Medium (544p)"
+    "en": "Medium (480p draft)"
   },
   "qualityUltra": {
-    "en": "Ultra (768 highres)"
+    "en": "Ultra (768p native, best)"
   },
   "remove": {
     "en": "Remove"
@@ -910,6 +910,60 @@
   },
   "landingTimelineSounds": {
     "en": "Sounds"
+  },
+  "landingNavDemo": {
+    "en": "Demo"
+  },
+  "landingTimelineMusic": {
+    "en": "Music"
+  },
+  "landingDemoTitle": {
+    "en": "See the timeline become a film"
+  },
+  "landingDemoLead": {
+    "en": "Each video was rendered from an example film of the app, with no edits after the render. Play it, or drag the playhead on the timeline: the rows show which scene, shot, line, sound and music play at that moment. Open any of them in the editor to change it."
+  },
+  "landingDemoRamenTitle": {
+    "en": "Midnight ramen"
+  },
+  "landingDemoRamenSummary": {
+    "en": "Live-action drama, 30 seconds, 3 scenes, 16:9. Two characters and an off-screen narrator, cuts between wide shots and close-ups, sounds synced to the action, one music track across all scenes, and a cut and a crossfade between the scenes."
+  },
+  "landingDemoCactusTitle": {
+    "en": "Spike wants a hug (Shorts)"
+  },
+  "landingDemoCactusSummary": {
+    "en": "Vertical 3D-animated comedy for Shorts, Reels and TikTok, 15 seconds, 9:16. Bold on-screen captions, two talking characters, a balloon pop on the beat with a camera shake, and a music change at the punchline."
+  },
+  "landingDemoHushTitle": {
+    "en": "Hush One (product ad)"
+  },
+  "landingDemoHushSummary": {
+    "en": "Product commercial for fictional earbuds, 20 seconds, 16:9. The sound tells the story: a loud city goes silent when the earbuds go in. A voice-only narrator, a seamless slow-motion scene, and a cut to a product shot with the name on screen."
+  },
+  "landingDemoOpenInEditor": {
+    "en": "Open this film in the editor"
+  },
+  "landingDemoTimelineLabel": {
+    "en": "Demo timeline. Drag, or use the arrow keys, to move the playhead."
+  },
+  "landingDemoNoVideo": {
+    "en": "The video is not available yet. Press play: the timeline still runs."
+  },
+  "landingDemoPlay": {
+    "en": "Play"
+  },
+  "landingDemoPause": {
+    "en": "Pause"
+  },
+  "landingDemoRestart": {
+    "en": "Back to the start"
+  },
+  "landingDemoMute": {
+    "en": "Mute"
+  },
+  "landingDemoUnmute": {
+    "en": "Unmute"
   },
   "landingHowTitle": {
     "en": "How to use Film Scene Builder"

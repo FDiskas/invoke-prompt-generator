@@ -21,3 +21,5 @@
 - [timeline-zoom](timeline-zoom.md) — zoom per Film: fit on first open, last manual zoom in localStorage, Fit button. tags: timeline, zoom
 - [editor-save-undo](editor-save-undo.md) — toolbar order, Save + autosave/manual menu, "Saved … ago", unsaved close dialog, Undo/Redo steps. tags: save, undo, toolbar
 - [voice-only-characters](voice-only-characters.md) — narrator/off-screen voice = Character offScreen: always voiceover, lips-closed sentence, no image/LoRA. tags: narrator, voiceover, h3
+- [landing-demo](landing-demo.md) — 3 example Films (drama, Shorts, ad) as landing demos: video + SVG Timeline, open-in-editor link, re-render on change. tags: landing, demo, examples
+- [biome-lint](biome-lint.md) — Biome for lint only (bun run lint), never biome format: config quotes differ from code. tags: biome, lint, format

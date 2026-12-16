@@ -14,7 +14,7 @@ A browser-only app. The user builds a **Film** on a **Timeline** and exports **o
 
 ### Film
 - A Film has a target duration, a Quality Level, an Aspect Ratio (16:9, 9:16, 1:1, …), a seed, Film LoRAs and a Character library.
-- Quality Levels: Low = 480p, Medium = 544p, High = 768 lowres, Ultra = 768 highres.
+- Quality Levels, from fewest to most pixels: Low = 768 lowres (768 px long edge), Medium = 480p draft, High = 544p draft, Ultra = 768 highres (H3 native, 768 px short edge).
 
 ### Timeline editor
 - The Timeline has these tracks: Camera Moves, Characters, Dialogue Lines, Sounds. Scenes are the top-level blocks.

@@ -1,5 +1,5 @@
 import tailwind from "bun-plugin-tailwind";
-import { rm } from "node:fs/promises";
+import { cp, exists, rm } from "node:fs/promises";
 import path from "node:path";
 import { hashesMissingFromPolicy } from "@/landing/cspHashes";
 import { OG_IMAGE_PATH, renderOgImage } from "@/landing/ogImage";
@@ -18,6 +18,8 @@ const outdir = path.join(process.cwd(), "dist");
 const landingHtmlPath = path.join(outdir, "index.html");
 /** nginx headers of the Docker image; its CSP must allow the landing page's inline scripts. */
 const SECURITY_HEADERS_PATH = "nginx-security-headers.conf";
+/** Files served as they are, such as the landing page demo videos; copied to the site root. */
+const PUBLIC_DIR = "public";
 /** Public URL of the site (see Dockerfile); enables the canonical link and sitemap.xml. */
 const siteUrl = normalizeSiteUrl(process.env.SITE_URL);
 
@@ -37,6 +39,13 @@ const result = await Bun.build({
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
 });
+
+if (await exists(PUBLIC_DIR)) {
+  await cp(PUBLIC_DIR, outdir, {
+    recursive: true,
+    filter: (source) => !path.basename(source).startsWith("."),
+  });
+}
 
 const landingShell = await Bun.file(landingHtmlPath).text();
 const landingHtml = prerenderLanding(landingShell, siteUrl);

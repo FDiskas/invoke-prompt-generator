@@ -419,6 +419,23 @@ describe("buildFilmWorkflow", () => {
   });
 });
 
+function targetResolution(workflow: WorkflowJson): unknown {
+  const [dimensions] = nodesOfType(workflow, "minimax_h3_ideal_dimensions");
+  return dimensions?.data.inputs.target_resolution?.value;
+}
+
+describe("target resolution follows the Film quality", () => {
+  test.each([
+    ["low", "768 lowres"],
+    ["medium", "480p"],
+    ["high", "544p"],
+    ["ultra", "768 highres"],
+  ] as const)("%s quality renders at %s", (quality, resolution) => {
+    const workflow = build({ ...filmWithScenes([5]), quality });
+    expect(targetResolution(workflow)).toBe(resolution);
+  });
+});
+
 describe("image reference detail follows the Film quality", () => {
   const ONE_SEGMENT_SECONDS = 5;
 

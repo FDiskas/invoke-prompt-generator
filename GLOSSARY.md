@@ -57,7 +57,7 @@ _Avoid_: Start picture, init image
 ## Output settings
 
 **Quality Level**:
-One of Low (480p), Medium (544p), High (768 lowres), Ultra (768 highres).
+One of Low (768 lowres: 768 px long edge), Medium (480p draft), High (544p draft), Ultra (768 highres: H3 native 768 px short edge). Higher levels give more pixels.
 _Avoid_: Resolution, preset
 
 **Style**:

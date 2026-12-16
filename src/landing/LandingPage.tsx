@@ -21,6 +21,7 @@ import {
   SECTION_IDS,
   usageSteps,
 } from "./content";
+import { DemoSection } from "./DemoSection";
 import { InvokeSetupSection } from "./InvokeSetupSection";
 import { Section } from "./Section";
 import { TimelinePreview } from "./TimelinePreview";
@@ -30,6 +31,7 @@ const PRIVACY_ICONS = [DatabaseIcon, ServerOffIcon, EyeOffIcon, PlugIcon];
 
 function SiteHeader() {
   const links = [
+    { href: `#${SECTION_IDS.demo}`, label: t.landingNavDemo },
     { href: `#${SECTION_IDS.howItWorks}`, label: t.landingNavHowItWorks },
     { href: `#${SECTION_IDS.modes}`, label: t.landingNavModes },
     { href: `#${SECTION_IDS.invoke}`, label: t.landingNavInvoke },
@@ -242,6 +244,7 @@ export function LandingPage() {
       <SiteHeader />
       <main id={MAIN_ID}>
         <Hero />
+        <DemoSection />
         <HowItWorksSection />
         <ContinuityModesSection />
         <InvokeSetupSection />

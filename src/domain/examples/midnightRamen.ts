@@ -1,115 +1,235 @@
-import {
-  createCameraMove,
-  createCharacter,
-  createDialogueLine,
-  createFilm,
-  createScene,
-  createSound,
-  newId,
-} from "./factories";
-import type { Film } from "./schema";
+import { createCharacter, createFilm, createScene } from "../factories";
+import type { Character, Film, Scene } from "../schema";
+import { line, music, shot, sound } from "./builders";
+
+interface ExampleCast {
+  leo: Character;
+  hana: Character;
+  narrator: Character;
+}
+
+function exampleCast(): ExampleCast {
+  return {
+    leo: {
+      ...createCharacter("Leo"),
+      appearance:
+        "A man in his twenties, about 180 cm tall with a lean build, a narrow face with light stubble and wet black curly hair, wearing a rain-soaked orange delivery jacket over a black hoodie, dark cargo pants and white sneakers",
+      voice:
+        "A bright, slightly breathless male voice with a quick pace and a friendly warmth",
+    },
+    hana: {
+      ...createCharacter("Hana"),
+      appearance:
+        "A woman in her sixties, about 160 cm tall with a small, sturdy build, a round face with deep smile lines and grey hair tied in a low bun under a white cotton headband, wearing a navy indigo apron over a white long-sleeved shirt",
+      voice: "A low, husky female voice, calm and dry, speaking slowly",
+    },
+    narrator: {
+      ...createCharacter("Narrator"),
+      offScreen: true,
+      voice:
+        "A deep, warm male narrator voice, close to the microphone, slow and calm",
+    },
+  };
+}
+
+function rainScene({ leo, hana, narrator }: ExampleCast): Scene {
+  return {
+    ...createScene("Rain", 10),
+    description:
+      'A narrow back alley at night in heavy rain, puddles on the asphalt reflecting red and teal neon. At the end of the alley a tiny ramen stall glows under a red paper lantern, with a small neon sign reading "RAMEN" above its counter and steam rising into the rain. Hana works behind the counter. Leo rides in on a bicycle through the puddles, brakes hard beside the stall and plants one foot on the wet ground.',
+    characterIds: [leo.id, hana.id, narrator.id],
+    dialogueLines: [
+      line({
+        speaker: narrator,
+        startSec: 0.5,
+        endSec: 3.7,
+        text: "In this city, one light always stays on.",
+        tone: "calm",
+      }),
+      line({
+        speaker: leo,
+        startSec: 7.5,
+        endSec: 9,
+        text: "Please be open...",
+        tone: "breathless",
+      }),
+    ],
+    sounds: [
+      sound(
+        { startSec: 0, endSec: 10 },
+        "Heavy rain on asphalt and tin roofs, distant city traffic",
+      ),
+      sound(
+        { startSec: 3.5, endSec: 4.3 },
+        "A bicycle tire splashes through a deep puddle",
+      ),
+      sound(
+        { startSec: 4.8, endSec: 5.6 },
+        "Bicycle brakes squeal on wet asphalt",
+      ),
+    ],
+    cameraMoves: [
+      shot({
+        startSec: 0,
+        endSec: 6,
+        shotType: "wide",
+        movement: "push in",
+        amplitude: "small",
+        speed: "slow",
+      }),
+      shot({
+        startSec: 6,
+        endSec: 10,
+        shotType: "medium",
+        movement: "arc",
+        amplitude: "small",
+        speed: "slow",
+      }),
+    ],
+  };
+}
+
+function counterScene({ leo, hana }: ExampleCast): Scene {
+  return {
+    ...createScene("The counter", 12),
+    transition: { kind: "cut" },
+    description:
+      "Inside the ramen stall under warm yellow light, steam rises from a large pot of broth. Hana slices green onions on a worn wooden board with fast, precise knife strokes. Leo sits down on a stool at the counter, rain dripping from his jacket. Hana glances up at him without stopping her knife.",
+    characterIds: [leo.id, hana.id],
+    dialogueLines: [
+      line({
+        speaker: leo,
+        startSec: 4.5,
+        endSec: 6.5,
+        text: "Are you still open?",
+        tone: "hopeful",
+      }),
+      line({
+        speaker: hana,
+        addressee: leo,
+        startSec: 8.5,
+        endSec: 11,
+        text: "For you? Five more minutes.",
+        tone: "dry",
+      }),
+    ],
+    sounds: [
+      sound(
+        { startSec: 0, endSec: 12 },
+        "Muffled rain on the stall's canvas roof, broth bubbling in a large pot",
+      ),
+      sound(
+        { startSec: 0.3, endSec: 3.3 },
+        "Fast knife chops on a wooden cutting board",
+      ),
+      sound(
+        { startSec: 3.8, endSec: 4.4 },
+        "A metal stool scrapes on concrete",
+      ),
+    ],
+    cameraMoves: [
+      shot({
+        startSec: 0,
+        endSec: 3.5,
+        shotType: "extreme close-up",
+        movement: "static",
+      }),
+      shot({
+        startSec: 3.5,
+        endSec: 8,
+        shotType: "medium",
+        movement: "push in",
+        amplitude: "small",
+        speed: "slow",
+      }),
+      shot({
+        startSec: 8,
+        endSec: 12,
+        shotType: "close-up",
+        movement: "static",
+      }),
+    ],
+  };
+}
+
+function bowlScene({ leo, hana, narrator }: ExampleCast): Scene {
+  return {
+    ...createScene("The bowl", 8),
+    transition: { kind: "crossfade", durationSec: 0.5 },
+    description:
+      "Hana sets a steaming bowl of ramen in front of Leo: golden broth, noodles, a soft-boiled egg and green onions. Leo breaks apart his wooden chopsticks, smiles and takes the first bite. Then the view rises above the stall into the rain, and the little stall glows alone in the dark alley.",
+    characterIds: [leo.id, hana.id, narrator.id],
+    dialogueLines: [
+      line({
+        speaker: leo,
+        addressee: hana,
+        startSec: 1.5,
+        endSec: 2.7,
+        text: "Thank you, Hana.",
+        tone: "warm",
+      }),
+      line({
+        speaker: narrator,
+        startSec: 4.5,
+        endSec: 7.5,
+        text: "And tonight, it stayed on for him.",
+        tone: "calm",
+      }),
+    ],
+    sounds: [
+      sound(
+        { startSec: 0, endSec: 8 },
+        "Rain on the canvas roof, broth simmering softly",
+      ),
+      sound(
+        { startSec: 0.5, endSec: 1.2 },
+        "A ceramic bowl is set down on a wooden counter",
+      ),
+      sound(
+        { startSec: 2.8, endSec: 3.3 },
+        "Wooden chopsticks snap apart",
+      ),
+    ],
+    cameraMoves: [
+      shot({
+        startSec: 0,
+        endSec: 3.5,
+        shotType: "close-up",
+        movement: "push in",
+        amplitude: "small",
+        speed: "slow",
+      }),
+      shot({
+        startSec: 3.5,
+        endSec: 8,
+        shotType: "wide",
+        movement: "pedestal up",
+        amplitude: "large",
+        speed: "slow",
+      }),
+    ],
+  };
+}
 
 /**
- * A ready-made 30 second Film a new user can open, edit and export at once,
- * so the first visit does not start from an empty editor.
+ * 30 s live-action drama, 16:9: two on-screen Characters and a narrator, cuts between shot types,
+ * synced short sounds, Film music, and a cut and a crossfade between Scenes.
  */
-export function createExampleFilm(): Film {
-  const mara = {
-    ...createCharacter("Mara"),
-    appearance:
-      "A woman in her thirties, about 170 cm tall with a slim build, an oval face with light freckles and short dark hair, wearing a yellow raincoat over a grey sweater and dark jeans",
-    voice: "A warm, clear, mid-pitched female voice with an unhurried pace",
-  };
-  const arrival = {
-    ...createScene("Arrival", 15),
-    description:
-      "Mara steps off a small ferry onto a wet wooden pier at dawn, mist over the harbor and gulls above the boats. She walks along the pier toward the lighthouse at its end, her yellow raincoat bright against the grey water. She stops halfway, looks up at the lighthouse lamp, and keeps walking toward its door.",
-    characterIds: [mara.id],
-    dialogueLines: [
-      {
-        ...createDialogueLine(mara, 4),
-        endSec: 8,
-        text: "So this is where the map ends.",
-      },
-    ],
-    sounds: [
-      {
-        ...createSound(0),
-        endSec: 15,
-        description: "Waves against the pier, distant gulls, a ferry bell",
-      },
-    ],
-    cameraMoves: [
-      {
-        ...createCameraMove(0),
-        endSec: 15,
-        shotType: "wide" as const,
-        movement: "push in" as const,
-        amplitude: "small" as const,
-        speed: "slow" as const,
-      },
-    ],
-  };
-  const lighthouse = {
-    ...createScene("The lighthouse", 15),
-    description:
-      "Mara reaches the lighthouse door at the end of the pier and knocks twice, then waits with her hand on the cold handle. The door opens slowly and warm light spills onto the wet boards at her feet. She smiles, steps inside, and the door closes gently behind her.",
-    characterIds: [mara.id],
-    dialogueLines: [
-      {
-        ...createDialogueLine(mara, 9),
-        endSec: 13,
-        text: "Hello? I came about the light.",
-      },
-    ],
-    sounds: [
-      {
-        ...createSound(0),
-        endSec: 15,
-        description: "Footsteps on wet wood, light wind over the water",
-      },
-      {
-        ...createSound(3),
-        endSec: 4,
-        description: "Two firm knocks on a wooden door",
-      },
-      {
-        ...createSound(6),
-        endSec: 7.5,
-        description: "A heavy door creaks slowly open",
-      },
-      {
-        ...createSound(13.5),
-        endSec: 14.5,
-        description: "The door closes with a soft wooden thud",
-      },
-    ],
-    cameraMoves: [
-      {
-        ...createCameraMove(0),
-        endSec: 15,
-        shotType: "medium" as const,
-        movement: "tracking" as const,
-        speed: "slow" as const,
-      },
-    ],
-  };
+export function createMidnightRamenFilm(): Film {
+  const cast = exampleCast();
   return {
-    ...createFilm("Example: The lighthouse"),
+    ...createFilm("Example: Midnight ramen"),
     durationSec: 30,
-    quality: "medium",
+    quality: "ultra",
     style:
-      "Live-action, cinematic, muted dawn colors, soft natural light, gentle film grain",
-    characters: [mara],
-    scenes: [arrival, lighthouse],
+      "Live-action, cinematic, rainy night lit by red and teal neon, shallow depth of field, light film grain",
+    characters: [cast.leo, cast.hana, cast.narrator],
+    scenes: [rainScene(cast), counterScene(cast), bowlScene(cast)],
     music: [
-      {
-        id: newId(),
-        startSec: 0,
-        endSec: 30,
-        description:
-          "Sparse solo piano at about 70 BPM over sustained soft strings, slowly rising in volume toward the end, no vocals",
-      },
+      music(
+        { startSec: 0, endSec: 30 },
+        "A slow lo-fi beat at about 75 BPM: muted electric piano chords over a soft brushed drum pattern and warm round bass at a steady low volume, no vocals",
+      ),
     ],
   };
 }

@@ -25,6 +25,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { DEFAULT_EXAMPLE_ID } from "@/domain/examples/examples";
 import type { Film } from "@/domain/schema";
 import { translate as t, withParams } from "@/i18n/translate";
 import { LANDING_PATH_FROM_APP } from "@/landing/content";
@@ -34,8 +35,8 @@ import {
   downloadCatalog,
   importCatalog,
 } from "@/services/catalogService";
-import { useAppStore } from "@/state/appStore";
 import { describeError } from "@/services/errorMessage";
+import { useAppStore } from "@/state/appStore";
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -296,7 +297,7 @@ export function CatalogView({
         {films.length === 0 ? (
           <div className="flex flex-col items-start gap-3">
             <p className="text-muted-foreground">{t.catalogEmpty}</p>
-            <Button variant="outline" onClick={() => void createExampleFilm()}>
+            <Button variant="outline" onClick={() => void createExampleFilm(DEFAULT_EXAMPLE_ID)}>
               <FilmIcon /> {t.catalogExampleFilm}
             </Button>
           </div>

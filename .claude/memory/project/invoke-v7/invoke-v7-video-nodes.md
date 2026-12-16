@@ -17,6 +17,7 @@ updated: 2026-12-15
 - Ref2VA references (`minimax_h3/minimax_h3_reference.py`): `minimax_h3_image_reference.detail` is `max` (default, 2048 px short edge, "highest fidelity", slower) or `match` (scaled to the generation pixel area, e.g. ~480x848 at 480p 9:16). The text encoder gets the same resized images. Video references ignore `detail` (768-class canvas).
 - `minimax_h3_video_reference.conditioning`: `video_audio` (default) | `video` | `audio`. Labels are numbered per modality in list order; a video with sound adds `<Audio j>` before `<Video k>`. List order must be the same in text encoder and Reference Conditioning. Caps: 9 images, 3 videos, 3 audio, 12 total.
 - H3 native canvas is a 768 px short edge (max 768x1344); 480p and very few steps are off-distribution.
+- `minimax_h3_ideal_dimensions.target_resolution` (Invoke UI text): `768 highres` = native, short edge 768, cap 768x1344; `768 lowres` = **long** edge 768 (16:9 ≈ 768x432, smaller than 480p); `480p`/`544p` = draft, short edge 480/544. App Quality follows pixel count (`TARGET_RESOLUTION` in `workflowBuilder.ts`, user decision 2026-12-15): Low = 768 lowres, Medium = 480p, High = 544p, Ultra = 768 highres. Example Films use Ultra.
 - List order into `video_concat` / reference lists: chain `collect` nodes (`collect_k.collection` ← `collect_{k-1}.collection`, plus one `item`), as the bundled "Extend Video - MiniMax H3" workflow does.
 - `minimax_h3_denoise.num_frames` is a string enum ("90".."345"); `minimax_h3_reference_conditioning.num_frames` is an int and must match.
 
