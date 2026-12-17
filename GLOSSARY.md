@@ -83,8 +83,12 @@ _Avoid_: Mode, chaining type
 ## Assistance and catalog
 
 **Prompt Assistant**:
-An optional Gemini or OpenAI model, chosen by the user, that expands descriptions and writes one prompt per Segment.
+An optional Gemini or OpenAI model, chosen by the user, that expands descriptions, writes one prompt per Segment and drafts a whole Film from a short idea.
 _Avoid_: AI, helper, copilot
+
+**Film Draft**:
+A whole Timeline (Scenes, new Characters, Camera Moves, Dialogue Lines, Sounds, Film Music, Style) that the Prompt Assistant plans from the user's short idea. It replaces the Scenes, the Film Music and the saved Segment Prompts; the user's Characters and the Film settings stay.
+_Avoid_: Auto scene, generated film, template
 
 **Segment Prompt**:
 The final text given to MiniMax H3 for one Segment, in the H3 prompt format, written from its Scene's description and including its Characters, Camera Moves, Sounds and Dialogue Lines. When a Scene has several Segments, its action is split over them in time order and never repeated.

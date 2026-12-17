@@ -263,6 +263,51 @@
   "exportWorkflow": {
     "en": "Export workflow"
   },
+  "filmDraftButton": {
+    "en": "Create with AI"
+  },
+  "filmDraftTitle": {
+    "en": "Create the Film with AI"
+  },
+  "filmDraftDescription": {
+    "en": "Describe the Film in a few sentences. The AI adds Scenes, Characters, camera moves, sounds, music and, if needed, dialogue to the Timeline."
+  },
+  "filmDraftIdea": {
+    "en": "What happens"
+  },
+  "filmDraftIdeaPlaceholder": {
+    "en": "A woman walks down the street. Everyone looks at her. She smiles because she knows she looks great."
+  },
+  "filmDraftLength": {
+    "en": "Length (s)"
+  },
+  "filmDraftLengthHint": {
+    "en": "4 to 120 seconds. Leave it empty and the AI chooses the length."
+  },
+  "filmDraftLengthAuto": {
+    "en": "AI chooses"
+  },
+  "filmDraftReplaceTitle": {
+    "en": "This replaces the Timeline"
+  },
+  "filmDraftReplaceText": {
+    "en": {
+      "one": "The {count} Scene with its camera moves, dialogue and sounds, the Film music and the Segment prompts are deleted. Characters stay in the Library. Undo (Ctrl+Z) gives back the old Timeline.",
+      "other": "All {count} Scenes with their camera moves, dialogue and sounds, the Film music and the Segment prompts are deleted. Characters stay in the Library. Undo (Ctrl+Z) gives back the old Timeline."
+    }
+  },
+  "filmDraftReplace": {
+    "en": "Replace the Timeline"
+  },
+  "filmDraftCreate": {
+    "en": "Create"
+  },
+  "filmDraftDone": {
+    "en": {
+      "one": "The AI made {count} Scene.",
+      "other": "The AI made {count} Scenes."
+    }
+  },
   "filmLoras": {
     "en": "Film LoRAs"
   },

@@ -6,6 +6,7 @@ import {
   contentModeOf,
   createPromptAssistant,
   type DescriptionKind,
+  filmDraftSystemPrompt,
   PromptAssistant,
   segmentsSystemPrompt,
 } from "./promptAssistant";
@@ -331,5 +332,59 @@ describe("PromptAssistant", () => {
         geminiKey: "k",
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("draftFilm", () => {
+  const film = filmWithScenes([]);
+  const answer = JSON.stringify({
+    scenes: [{ title: "Street", description: "", durationSec: 8 }],
+  });
+
+  test("reads the drafted Scenes", async () => {
+    const assistant = new PromptAssistant(
+      fakeClient(answer),
+      "model-a",
+      "safe",
+    );
+    const draft = await assistant.draftFilm({ idea: "A walk", film });
+    expect(draft.scenes.map((scene) => scene.title)).toEqual(["Street"]);
+  });
+
+  test("sends the wanted length", async () => {
+    const client = fakeClient(answer);
+    await new PromptAssistant(client, "model-a", "safe").draftFilm({
+      idea: "A walk",
+      lengthSec: 12,
+      film,
+    });
+    expect(JSON.parse(client.requests[0]?.user ?? "{}").lengthSec).toBe(12);
+  });
+
+  test("fails on an answer without Scenes", async () => {
+    const assistant = new PromptAssistant(
+      fakeClient(JSON.stringify({ scenes: [] })),
+      "model-a",
+      "safe",
+    );
+    await expect(
+      assistant.draftFilm({ idea: "A walk", film }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("filmDraftSystemPrompt", () => {
+  test("lists the camera movements H3 knows", () => {
+    expect(filmDraftSystemPrompt("safe")).toContain("push in, pull out");
+  });
+
+  test("keeps the user's Characters", () => {
+    expect(filmDraftSystemPrompt("safe")).toContain(
+      "existingCharacters are the user's own",
+    );
+  });
+
+  test("carries the NSFW rule when it is on", () => {
+    expect(filmDraftSystemPrompt("nsfw")).toContain("never soften, censor");
   });
 });

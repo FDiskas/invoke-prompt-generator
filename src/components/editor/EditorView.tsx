@@ -55,6 +55,7 @@ import {
   snappedFilmMusicStart,
   snappedItemStart,
 } from "./dropRules";
+import { FilmDraftButton } from "./FilmDraftDialog";
 import { FilmIssues } from "./FilmIssues";
 import { HistoryButtons } from "./HistoryButtons";
 import {
@@ -544,6 +545,10 @@ export function EditorView({ onOpenSettings }: { onOpenSettings: () => void }) {
             onFit={fitAndScrollToStart}
           />
           <ToolbarDivider />
+          <FilmDraftButton
+            onOpenSettings={onOpenSettings}
+            onDrafted={fitAndScrollToStart}
+          />
           <Button
             variant="outline"
             size="sm"

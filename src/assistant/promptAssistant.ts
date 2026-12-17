@@ -1,6 +1,16 @@
 import { z } from "zod";
+import { type FilmDraft, filmDraftSchema } from "@/domain/filmDraft";
 import { buildTemplatePrompt } from "@/domain/promptTemplate";
+import {
+  CAMERA_AMPLITUDES,
+  CAMERA_MOVEMENTS,
+  CAMERA_SPEEDS,
+  type Film,
+  SCENE_TRANSITIONS,
+  SHOT_TYPES,
+} from "@/domain/schema";
 import type { SegmentContext } from "@/domain/segmentContext";
+import { MAX_DIALOGUE_SECONDS } from "@/domain/timing";
 import baseModesGuide from "../../.agents/skills/h3-prompt-writing/references/base-en.txt";
 import referenceModeGuide from "../../.agents/skills/h3-prompt-writing/references/ref-en.txt";
 import type { AppSettings } from "@/storage/database";
@@ -131,6 +141,60 @@ export function segmentsSystemPrompt(
   ].join("\n\n");
 }
 
+const FILM_DRAFT_RULES = `=== Your task ===
+The user gives a short idea for a film. Plan the whole film timeline for it, as JSON.
+
+1. Keep every fact of the idea, and add only what a short film needs to show it: the setting, the lighting, what each character does, in time order. No new plot events, characters or dialogue the idea does not need.
+2. Length: when lengthSec is given, the scene durations add up to exactly lengthSec. Otherwise choose 6 to 30 seconds that fit the idea. A scene is one place and one continuous action; use a new scene only for a new place or a jump in time.
+3. Characters: every character who is seen or speaks. existingCharacters are the user's own: use their exact names and do not list them again. For a new character, appearance follows this rule: ${EXPAND_RULES["character appearance"]} voice follows this rule: ${EXPAND_RULES.voice} language is an ISO 639-1 code. A narrator or any voice with nobody seen speaking is a character with offScreen true and no appearance.
+4. Scene description: in English, 2 to 5 sentences, what is seen and heard in time order. Write each character as @[Name], exactly as named. Write any visible sign, label or screen text in double quotation marks, word for word and untranslated.
+5. Camera moves cover each scene from 0 to its end, one after another, never overlapping. A new shotType is a cut; a new movement with the same shotType is not. Use at most one move per 3 seconds. shotType is one of: ${SHOT_TYPES.join(", ")}. movement is one of: ${CAMERA_MOVEMENTS.join(", ")}. amplitude is one of: ${CAMERA_AMPLITUDES.join(", ")}. speed is one of: ${CAMERA_SPEEDS.join(", ")}.
+6. Dialogue only when the idea asks for speech or a character must speak for the idea to work. Lines never overlap, about 2.5 words per second, at most ${MAX_DIALOGUE_SECONDS} seconds each, and the line ends before its scene ends. Write the words in the language the user asks for; when they name none, in the language the idea is written in. language is an ISO 639-1 code. voiceover true when the speaker is seen but the lips do not move.
+7. Sounds of a scene: one ambient sound for the whole scene, and short sounds of the actions at the moment they happen. ${EXPAND_RULES.sound}
+8. music is background music on the film's own time (0 to the film length) that only the audience hears. ${EXPAND_RULES.music} Leave music empty when the idea gives no reason for it.
+9. transition joins a scene to the previous one: seamless for the same place and continuous time, cut for a new place or time, crossfade or fadeThroughBlack for a slow passing of time.
+10. style: the visual look of the whole film in one sentence: the medium (live-action, 3D animation, anime…), the lighting and the colors.
+- ${NO_VAGUE_WORDS}
+- Every time is in seconds from the start of its scene, except music, which counts from the start of the film.`;
+
+const FILM_DRAFT_REPLY = `Reply with JSON only, in this shape:
+{"style":string,"characters":[{"name":string,"appearance":string,"voice":string,"language":string,"offScreen":boolean}],"scenes":[{"title":string,"description":string,"durationSec":number,"transition":"${SCENE_TRANSITIONS.join('"|"')}","characters":[string],"cameraMoves":[{"startSec":number,"endSec":number,"shotType":string,"movement":string,"amplitude":string,"speed":string}],"dialogueLines":[{"startSec":number,"endSec":number,"speaker":string,"addressee":string,"text":string,"language":string,"tone":string,"voiceover":boolean}],"sounds":[{"startSec":number,"endSec":number,"description":string}]}],"music":[{"startSec":number,"endSec":number,"description":string}]}
+${ANSWER_CONTRACT}`;
+
+/** System prompt for planning a whole Film from the user's short idea. */
+export function filmDraftSystemPrompt(contentMode: ContentMode): string {
+  return [
+    `You plan short films for MiniMax H3, a model that generates video with synchronized sound. The app turns your plan into a timeline of scenes, characters, camera moves, dialogue, sounds and music, and writes the video prompts from it.
+${taskScope(contentMode)}`,
+    FILM_DRAFT_RULES,
+    FILM_DRAFT_REPLY,
+  ].join("\n\n");
+}
+
+export interface FilmDraftRequest {
+  /** The user's short description of the whole Film. */
+  idea: string;
+  /** Length the user wants; undefined lets the AI choose. */
+  lengthSec?: number;
+  film: Film;
+}
+
+function filmDraftMessage({ idea, lengthSec, film }: FilmDraftRequest): string {
+  return JSON.stringify({
+    idea,
+    ...(lengthSec !== undefined && { lengthSec }),
+    aspectRatio: film.aspectRatio,
+    ...(film.style?.trim() && { filmStyle: film.style }),
+    existingCharacters: film.characters.map(
+      ({ name, appearance, offScreen }) => ({
+        name,
+        appearance,
+        offScreen: Boolean(offScreen),
+      }),
+    ),
+  });
+}
+
 const segmentPromptsSchema = z.object({
   prompts: z.array(
     z.object({ segmentIndex: z.number().int(), prompt: z.string().min(1) }),
@@ -179,6 +243,17 @@ export class PromptAssistant {
       contentMode: this.contentMode,
     });
     return answer.trim();
+  }
+
+  /** Plans a whole Film timeline from the user's idea; `applyFilmDraft` puts it in the Film. */
+  async draftFilm(request: FilmDraftRequest): Promise<FilmDraft> {
+    const answer = await this.client.complete(this.model, {
+      system: filmDraftSystemPrompt(this.contentMode),
+      user: filmDraftMessage(request),
+      expectJson: true,
+      contentMode: this.contentMode,
+    });
+    return filmDraftSchema.parse(JSON.parse(stripCodeFence(answer)));
   }
 
   async writeSegmentPrompts(

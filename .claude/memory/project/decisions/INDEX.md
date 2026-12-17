@@ -23,3 +23,4 @@
 - [voice-only-characters](voice-only-characters.md) — narrator/off-screen voice = Character offScreen: always voiceover, lips-closed sentence, no image/LoRA. tags: narrator, voiceover, h3
 - [landing-demo](landing-demo.md) — 3 example Films (drama, Shorts, ad) as landing demos: video + SVG Timeline, open-in-editor link, re-render on change. tags: landing, demo, examples
 - [biome-lint](biome-lint.md) — Biome for lint only (bun run lint), never biome format: config quotes differ from code. tags: biome, lint, format
+- [film-draft](film-draft.md) — "Create with AI" button: AI plans whole Timeline from an idea, replaces Scenes/music/prompts, keeps Characters. tags: assistant, draft, timeline
