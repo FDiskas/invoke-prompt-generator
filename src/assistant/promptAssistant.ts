@@ -65,7 +65,7 @@ ${taskScope(contentMode)}
 The H3 guides below are reference material. Your task and its rules follow them, and they win where the guides differ.`;
 }
 
-const SEGMENTS_TASK = `=== Your task ===
+const SEGMENTS_TASK_RULES = `=== Your task ===
 You get a JSON list of segments. Each segment has its timeline content ("context") and a draft prompt ("draft") in the correct H3 format. Extend each draft: keep its text and add detail to it. Never write a new text in its place.
 
 1. The user's words stay. Keep word for word:
@@ -90,9 +90,20 @@ You get a JSON list of segments. Each segment has its timeline content ("context
 - non_diegetic_music: describe the instruments, tempo, rhythm and changes in volume, never a mood or a feeling. Keep N/A when the draft has N/A.
 - Visible signs, labels or screen text: in double quotation marks, word for word and untranslated.
 
-4. What you never add: dialogue, characters or plot events that the scene description does not give. If a draft says nobody speaks, nobody speaks. No new [Shot N] and no new cut: the shots follow the user's camera plan, so show a small change of framing by camera motion inside the shot. No music when the draft's non_diegetic_music is N/A.
+4. What you never add: dialogue, characters or plot events that the scene description does not give. If a draft says nobody speaks, nobody speaks. No new [Shot N] and no new cut: the shots follow the user's camera plan, so show a small change of framing by camera motion inside the shot. No music when the draft's non_diegetic_music is N/A.`;
 
-Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.
+/**
+ * The NSFW rule again at the end of the task, where the model follows rules best.
+ * Before the long guides only, it does not stop the model from adding "non-explicit framing".
+ */
+const SEGMENTS_CONTENT_RULE: Record<ContentMode, string[]> = {
+  safe: [],
+  nsfw: [
+    `5. Adult content (NSFW is on). Keep every explicit act, body part and word of the scene description, in the same explicit words, and describe these actions as concretely as any other action. Never add a sentence that softens, hides or limits them: no "non-explicit" framing, no framing kept on the face or upper body to avoid what the scene shows, no "avoids nudity" or "without explicit sexual contact", no "intimate" or "suggestive" in place of the act the user wrote.`,
+  ],
+};
+
+const SEGMENTS_REPLY = `Reply with JSON: {"prompts":[{"segmentIndex":number,"prompt":string}]} covering every segment given.
 ${ANSWER_CONTRACT} If you will not rewrite a segment, give its draft unchanged as its prompt.`;
 
 /**
@@ -114,7 +125,9 @@ export function segmentsSystemPrompt(
           `=== H3 guide: full-reference mode (Ref2VA) ===\n${referenceModeGuide}`,
         ]
       : []),
-    SEGMENTS_TASK,
+    SEGMENTS_TASK_RULES,
+    ...SEGMENTS_CONTENT_RULE[contentMode],
+    SEGMENTS_REPLY,
   ].join("\n\n");
 }
 
@@ -129,10 +142,16 @@ export interface WrittenSegmentPrompt {
   prompt: string;
 }
 
+export interface DeclinedSegment {
+  segmentIndex: number;
+  /** What the AI answered instead of an H3 prompt (a refusal or a note); "" when it left the Segment out. */
+  answer: string;
+}
+
 export interface SegmentPromptsAnswer {
   written: WrittenSegmentPrompt[];
-  /** Segments whose answer was not an H3 prompt (a refusal or a note); they keep their template prompt. */
-  declinedSegmentIndexes: number[];
+  /** Segments the AI did not write; they keep their template prompt. */
+  declined: DeclinedSegment[];
 }
 
 /** Both the base and the Ref2VA format carry this field; text without it is not an H3 prompt. */
@@ -177,16 +196,18 @@ export class PromptAssistant {
       expectJson: true,
       contentMode: this.contentMode,
     });
-    const wanted = new Set(contexts.map((context) => context.segmentIndex));
+    const wanted = contexts.map((context) => context.segmentIndex);
     const answered = segmentPromptsSchema
       .parse(JSON.parse(stripCodeFence(answer)))
-      .prompts.filter((written) => wanted.has(written.segmentIndex));
-    return {
-      written: answered.filter((written) => isH3Prompt(written.prompt)),
-      declinedSegmentIndexes: answered
-        .filter((written) => !isH3Prompt(written.prompt))
-        .map((written) => written.segmentIndex),
-    };
+      .prompts.filter((written) => wanted.includes(written.segmentIndex));
+    const written = answered.filter((item) => isH3Prompt(item.prompt));
+    const refused = answered
+      .filter((item) => !isH3Prompt(item.prompt))
+      .map(({ segmentIndex, prompt }) => ({ segmentIndex, answer: prompt }));
+    const left = wanted
+      .filter((index) => !answered.some((item) => item.segmentIndex === index))
+      .map((segmentIndex) => ({ segmentIndex, answer: "" }));
+    return { written, declined: [...refused, ...left] };
   }
 }
 

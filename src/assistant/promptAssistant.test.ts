@@ -121,6 +121,25 @@ describe("NSFW content", () => {
     );
   });
 
+  test("on forbids sentences that soften the act", () => {
+    expect(segmentsSystemPrompt(contexts, "nsfw")).toContain(
+      'no "non-explicit" framing',
+    );
+  });
+
+  test("on repeats the rule after the guides", () => {
+    const prompt = segmentsSystemPrompt(contexts, "nsfw");
+    expect(prompt.lastIndexOf("Adult content (NSFW is on)")).toBeGreaterThan(
+      prompt.indexOf("=== Your task ==="),
+    );
+  });
+
+  test("off adds no adult content rule to the task", () => {
+    expect(segmentsSystemPrompt(contexts, "safe")).not.toContain(
+      "Adult content (NSFW is on)",
+    );
+  });
+
   test("on keeps every character an adult", () => {
     expect(segmentsSystemPrompt(contexts, "nsfw")).toContain(
       "Every character is an adult.",
@@ -250,12 +269,27 @@ describe("PromptAssistant", () => {
     expect(written.map((item) => item.segmentIndex)).toEqual([1]);
   });
 
-  test("reports the Segments it declined", async () => {
-    const { declinedSegmentIndexes } = await writeFrom([
+  test("reports what the AI answered instead of a prompt", async () => {
+    const { declined } = await writeFrom([
       { segmentIndex: 0, prompt: REFUSAL },
       { segmentIndex: 1, prompt: PROMPT_B },
     ]);
-    expect(declinedSegmentIndexes).toEqual([0]);
+    expect(declined).toEqual([{ segmentIndex: 0, answer: REFUSAL }]);
+  });
+
+  test("reports a Segment the AI left out", async () => {
+    const { declined } = await writeFrom([
+      { segmentIndex: 1, prompt: PROMPT_B },
+    ]);
+    expect(declined).toEqual([{ segmentIndex: 0, answer: "" }]);
+  });
+
+  test("reports nothing when every Segment is written", async () => {
+    const { declined } = await writeFrom([
+      { segmentIndex: 0, prompt: PROMPT_A },
+      { segmentIndex: 1, prompt: PROMPT_B },
+    ]);
+    expect(declined).toEqual([]);
   });
 
   test("rejects an answer that is not the expected JSON", async () => {

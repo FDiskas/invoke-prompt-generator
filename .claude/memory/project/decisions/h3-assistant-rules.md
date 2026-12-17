@@ -3,7 +3,7 @@ name: h3-assistant-rules
 description: Prompt Assistant system prompts — per-kind expansion rules, H3 rules repeated in SEGMENTS_TASK, refusal handling, text-only output
 keywords: [prompt assistant, system prompt, expand, music, voice, vague words, refusal, scenetrans, dialogue verbatim, nsfw, safety settings]
 source: best-practice review with the user 2026-12-15 (H3 guide + artificialstudio.ai H3 tutorial); user requirement text-only
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 ### Rule / Fact
@@ -19,8 +19,10 @@ updated: 2026-12-16
 - New cuts from the AI would break the user's camera plan and overload short clips.
 
 ### How to apply
-- The safe rule made the AI soften explicit text (it dropped explicit body words from a Scene description); the user asked for the NSFW switch to stop that (2026-12-16).
-- LLMs sometimes put a refusal ("I can't create a photorealistic video prompt…") in a prompt field. System prompts carry `TASK_SCOPE` (text-only film editor, non-graphic mature themes) and `ANSWER_CONTRACT` (no refusal text; give the draft unchanged). `writeSegmentPrompts` drops any answer without `overall_soundscape` and returns it in `declinedSegmentIndexes`; those Segments keep the template and the panel shows a warning toast.
+- The safe rule made the AI soften explicit text; the user asked for the NSFW switch to stop that.
+- NSFW rule only in `taskScope()` (before the long guides) was enough for Expand but not for Write prompts: the AI still paraphrased the act and added "keep the framing non-explicit / face and upper body" sentences. So `SEGMENTS_CONTENT_RULE` repeats it as task rule 5, after the guides. Rules for Write prompts belong in the task, not only in the role.
+- Refusals of explicit video prompts depend on the model, not only the provider: with NSFW on, `gpt-6.3-astra` refused Write prompts ("I can't help generate a photorealistic video featuring explicit sexual activity…"), `gpt-5.4-mini` wrote them well. A refusal is the model's own policy, not the app's prompt: tell the user to pick another model. Do not hide the video purpose from the model to get past it. Declined Segments keep the template, which already carries the user's text word for word.
+- LLMs sometimes put a refusal ("I can't create a photorealistic video prompt…") in a prompt field. System prompts carry `TASK_SCOPE` (text-only film editor, non-graphic mature themes) and `ANSWER_CONTRACT` (no refusal text; give the draft unchanged). `writeSegmentPrompts` drops any answer without `overall_soundscape` and returns it in `declined` (`{ segmentIndex, answer }`, answer "" when the AI left the Segment out); those Segments keep the template, and the panel's warning toast lists each AI answer (cut to 300 chars) and stays open until closed, so the user sees why.
 - The Assistant must only ever produce text (user requirement). `providers.ts`: `MEDIA_OR_NON_CHAT_MODEL` filters image/video/audio models out of both model lists, and `complete()` throws on such a name (an old saved model is not re-checked by the list). Gemini sends `responseModalities: ["TEXT"]`; OpenAI uses Chat Completions with no `tools`/`audio`, so it cannot make media. Answers keep text parts only.
 
 Related: [[h3-prompt-format]], [[h3-shot-rules]]

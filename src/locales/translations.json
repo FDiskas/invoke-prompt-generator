@@ -417,7 +417,10 @@
     "en": "from text"
   },
   "segmentsDeclined": {
-    "en": "The AI did not write {count} prompt(s). They keep the template prompt."
+    "en": "The AI did not write {count} prompt(s). They keep the template prompt. The AI answered:"
+  },
+  "segmentsDeclinedNoAnswer": {
+    "en": "no answer for this segment."
   },
   "segmentsEdited": {
     "en": "edited"
@@ -465,10 +468,13 @@
     }
   },
   "segmentsStaleSummary": {
-    "en": "The timeline changed after they were written, and the export still uses the old text. Write them again with AI, reset them one by one, or keep them."
+    "en": "The timeline changed after they were written, and the export still uses the old text. Write them again with AI, reset them, or keep them."
   },
   "segmentsKeepAll": {
     "en": "Keep all"
+  },
+  "segmentsResetAll": {
+    "en": "Reset all"
   },
   "segmentsShowChanges": {
     "en": "Mark new sentences"
@@ -591,7 +597,7 @@
     "en": "NSFW content"
   },
   "settingsNsfwHint": {
-    "en": "On: the AI keeps explicit adult scenes and words as you wrote them, and Gemini safety filters are off. Off: the AI writes mature scenes in a non-graphic way. OpenAI keeps its own rules and can still soften or refuse."
+    "en": "On: the AI keeps explicit adult scenes and words as you wrote them, and Gemini safety filters are off. Off: the AI writes mature scenes in a non-graphic way. Some models still soften or refuse by their own rules: then choose another model."
   },
   "settingsProvider": {
     "en": "Provider"

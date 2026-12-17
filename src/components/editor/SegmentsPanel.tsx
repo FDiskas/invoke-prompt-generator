@@ -7,7 +7,11 @@ import {
 } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { toast } from "sonner";
-import { createPromptAssistant } from "@/assistant/promptAssistant";
+import {
+  createPromptAssistant,
+  type DeclinedSegment,
+} from "@/assistant/promptAssistant";
+import { AiButtonLabel } from "@/components/feedback/AiButtonLabel";
 import { askConfirm } from "@/components/feedback/confirmDialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -201,6 +205,33 @@ function SegmentRow({ film, resolved, previousPrompt }: SegmentRowProps) {
   );
 }
 
+/** Enough of a refusal to read why, short enough for a toast. */
+const MAX_REASON_LENGTH = 300;
+
+function declinedReason({ answer }: DeclinedSegment): string {
+  const reason = answer.trim();
+  if (!reason) {
+    return t.segmentsDeclinedNoAnswer;
+  }
+  return reason.length > MAX_REASON_LENGTH
+    ? `${reason.slice(0, MAX_REASON_LENGTH)}…`
+    : reason;
+}
+
+/** What the AI answered for each Segment it did not write. */
+function DeclinedReasons({ declined }: { declined: DeclinedSegment[] }) {
+  return (
+    <ul className="flex flex-col gap-1">
+      {declined.map((item) => (
+        <li key={item.segmentIndex}>
+          <span className="font-semibold">#{item.segmentIndex + 1}:</span>{" "}
+          {declinedReason(item)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface SegmentsPanelProps {
   segments: readonly ResolvedSegment[];
   onOpenSettings: () => void;
@@ -232,12 +263,14 @@ export function SegmentsPanel({
     (resolved) => resolved.status === "stale",
   );
 
-  function keepAllStale() {
+  function changeAllStale(
+    change: (film: Film, resolved: ResolvedSegment) => Film["segmentPrompts"],
+  ) {
     editFilm((current) =>
       staleSegments.reduce(
         (updated, resolved) => ({
           ...updated,
-          segmentPrompts: keepSegmentPrompt(updated, resolved),
+          segmentPrompts: change(updated, resolved),
         }),
         current,
       ),
@@ -258,11 +291,10 @@ export function SegmentsPanel({
     }
     setBusy(true);
     try {
-      const { written, declinedSegmentIndexes } =
-        await assistant.writeSegmentPrompts(
-          film.title,
-          targets.map((resolved) => resolved.context),
-        );
+      const { written, declined } = await assistant.writeSegmentPrompts(
+        film.title,
+        targets.map((resolved) => resolved.context),
+      );
       editFilm((current) =>
         written.reduce((updated, { segmentIndex, prompt }) => {
           const target = targets.find(
@@ -281,11 +313,14 @@ export function SegmentsPanel({
         }, current),
       );
       toast.success(withParams(t.segmentsWritten, { count: written.length }));
-      if (declinedSegmentIndexes.length > 0) {
+      if (declined.length > 0) {
         toast.warning(
-          withParams(t.segmentsDeclined, {
-            count: declinedSegmentIndexes.length,
-          }),
+          withParams(t.segmentsDeclined, { count: declined.length }),
+          {
+            description: <DeclinedReasons declined={declined} />,
+            duration: Number.POSITIVE_INFINITY,
+            closeButton: true,
+          },
         );
       }
     } catch (error) {
@@ -325,9 +360,10 @@ export function SegmentsPanel({
             <Button
               size="sm"
               disabled={busy || pendingCount === 0}
+              aria-busy={busy}
               onClick={() => void writeWithAssistant()}
             >
-              <SparklesIcon /> {busy ? t.loading : t.segmentsWriteWithAi}
+              <AiButtonLabel busy={busy} label={t.segmentsWriteWithAi} />
             </Button>
           ) : (
             settings.assistantProvider !== "none" && (
@@ -350,14 +386,29 @@ export function SegmentsPanel({
               </AlertTitle>
               <AlertDescription>
                 {t.segmentsStaleSummary}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-1"
-                  onClick={keepAllStale}
-                >
-                  <CheckIcon /> {t.segmentsKeepAll}
-                </Button>
+                <div className="mt-1 flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => changeAllStale(keepSegmentPrompt)}
+                  >
+                    <CheckIcon /> {t.segmentsKeepAll}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      changeAllStale((current, resolved) =>
+                        withoutSegmentPrompt(
+                          current,
+                          segmentKey(resolved.segment),
+                        ),
+                      )
+                    }
+                  >
+                    <RotateCcwIcon /> {t.segmentsResetAll}
+                  </Button>
+                </div>
               </AlertDescription>
             </Alert>
           </li>

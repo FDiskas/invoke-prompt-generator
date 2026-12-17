@@ -1,10 +1,5 @@
-import {
-  ImagePlusIcon,
-  PlusIcon,
-  SparklesIcon,
-  Trash2Icon,
-  XIcon,
-} from "lucide-react";
+import { ImagePlusIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { AiButtonLabel } from "@/components/feedback/AiButtonLabel";
 import { ErrorAlert } from "@/components/feedback/ErrorAlert";
 import { useEffect, useState } from "react";
 import {
@@ -62,9 +57,10 @@ export function AssistButton({ kind, text, onResult }: AssistButtonProps) {
         size="sm"
         className="self-start"
         disabled={busy || !text.trim()}
+        aria-busy={busy}
         onClick={() => void expand()}
       >
-        <SparklesIcon /> {busy ? t.loading : t.assistExpand}
+        <AiButtonLabel busy={busy} label={t.assistExpand} />
       </Button>
       {error && <ErrorAlert>{error}</ErrorAlert>}
     </div>
